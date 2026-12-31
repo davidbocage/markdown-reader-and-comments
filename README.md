@@ -2,6 +2,18 @@
 
 Read markdown as a normal page in your browser, comment on it in the margin, and let your agent answer, edit and resolve. Everything stays on your computer.
 
+![A launch plan in the reader, with two comment threads beside the text. In one, the agent has asked a question and is waiting for an answer.](docs/reader.png)
+
+**Resolved threads stay in the history.** Show them again at any time, on the text as it is now:
+
+![The same document with a resolved thread shown next to the sentence the agent rewrote.](docs/resolved.png)
+
+**HTML, slides and Mermaid diagrams** are drawn inside the document, and you can comment on them too:
+
+![A project roadmap, a slide deck and a flow diagram inside a document, each with a comment.](docs/html-blocks.png)
+
+## Before you start
+
 Needs Node.js 18 or later. In the commands below, replace `/path/to/markdown-comments` with where this folder is, and `/path/to/docs` with the folder that holds your markdown.
 
 ## Reader
