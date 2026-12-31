@@ -2,13 +2,13 @@
   "name": "markdown-reader-and-comments",
   "displayName": "Markdown Reader and Comments",
   "description": "Read markdown as a page, comment at the side, and let your agent make the changes.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "davidbocage",
   "license": "MIT",
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/davidbocage/zed-md-reader-and-comments-extension.git"
+    "url": "https://github.com/davidbocage/markdown-reader-and-comments.git"
   },
   "engines": {
     "vscode": "^1.101.0"
