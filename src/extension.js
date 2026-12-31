@@ -95,7 +95,7 @@ class Reader {
     webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource}; font-src ${webview.cspSource} https: data:; img-src ${webview.cspSource} https: data:; frame-src ${this.origin}">
 <link rel="stylesheet" href="${file('reader.css')}"></head><body>
-<header><span id="summary" role="status"></span><label id="toggle" hidden><input type="checkbox" id="show"> <span></span></label><button id="ask" hidden>Ask Copilot</button></header>
+<header><span id="summary" role="status"></span><button id="meta" hidden></button><label id="toggle" hidden><input type="checkbox" id="show"> <span></span></label><button id="ask" hidden>Ask Copilot</button></header>
 <main><article id="doc"></article><aside id="side" aria-label="Comments"></aside></main>
 <button id="add" hidden>Comment</button><div id="toast" role="alert" hidden></div>
 <script src="${file('reader.js')}"></script></body></html>`;

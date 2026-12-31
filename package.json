@@ -2,7 +2,7 @@
   "name": "markdown-reader-and-comments",
   "displayName": "Markdown Reader and Comments",
   "description": "Read markdown as a page, comment at the side, and let your agent make the changes.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "davidbocage",
   "license": "MIT",
   "private": true,

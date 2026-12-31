@@ -63,10 +63,16 @@ test('a comment deleted by hand is kept, a resolved one is not kept twice', () =
 test('front matter is shown, and can be commented on without breaking it', () => {
   for (const nl of ['\n', '\r\n']) {
     const front = ['---', 'title: Launch plan', 'tags:', '  - one', '  - two', '---'].join(nl), text = front + nl + nl + '# Hello' + nl;
-    const html = core.render(text, []); assert.match(html, /<pre class="meta"/); for (const [s, t] of runs(html)) assert.equal(text.slice(s, s + t.length).replace(/\r/g, ''), t.replace(/\r/g, ''));
+    const html = core.render(text, []); assert.match(html, /<div class="meta"><table>.*<h1>/s); assert.equal((html.match(/class="item"/g) || []).length, 2); for (const [s, t] of runs(html)) assert.equal(text.slice(s, s + t.length).replace(/\r/g, ''), t.replace(/\r/g, ''));
     const at = text.indexOf('Launch plan'), made = core.commented(text, at, at + 11, 'Shorter'); assert.ok(made.startsWith(front + nl));
     const [t] = core.parse(made); assert.equal(made.slice(...core.placeOpen(made, t)), 'Launch plan');
     assert.ok(!/Shorter/.test(core.render(made, []))); assert.equal(core.resolved(made, t.id).text, text);
   }
   assert.ok(!/meta/.test(core.render('---\n---\n\nx\n', [])));
+});
+test('front matter table: values, lists, and anything else as written', () => {
+  const show = y => plain(core.render(`---\n${y}\n---\n\nText\n`, [])).split('<div class="meta">')[1].split('</div>')[0].replace(/<\/?(?:table|tbody)>/g, '');
+  assert.equal(show('a: "x: y"\nb: [one, two]\n# note\nc:'), '<tr><th>a</th><td>x: y</td></tr><tr><th>b</th><td>one two</td></tr><tr><th>c</th><td></td></tr>');
+  assert.match(show('a:\n  b: 1\n  c: 2'), /b: 1 c: 2/); assert.match(show('a: |\n  long\n  text'), /\| long text/); assert.match(show('- one\n- two'), /- one - two/); assert.match(show('a:\n  - b: 1\n    c: 2'), /- b: 1 c: 2/);
+  assert.match(core.render('---\na: 1\n---\n\nText\n', []), /^\s*<div class="meta"/);
 });

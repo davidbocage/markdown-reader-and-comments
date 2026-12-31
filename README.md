@@ -23,7 +23,7 @@ Needs VS Code 1.101 or later. If VS Code asks whether you trust the folder, say 
 
 Open the folder that holds your documents, open a markdown file, and click the book icon at the top right of the editor. The `</>` icon goes back to the source.
 
-Select text and click Comment. "Show resolved" puts finished threads back on the document, and Reopen makes one active again. Front matter is shown in a box at the top. Comments are saved to the file straight away, along with any other unsaved edits in it, so your agent can see them.
+Select text and click Comment. "Show resolved" puts finished threads back on the document, and Reopen makes one active again. "Show front matter" opens a file's front matter as a table, and you can comment on it too. Comments are saved to the file straight away, along with any other unsaved edits in it, so your agent can see them.
 
 To open every markdown file in the reader, add this to your VS Code settings:
 

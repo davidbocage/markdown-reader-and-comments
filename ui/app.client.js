@@ -2,6 +2,7 @@
 // The page inside the editor tab. It talks to the extension through messages.
 const host = acquireVsCodeApi(), waiting = new Map(); let calls = 0;
 const $ = id => document.getElementById(id), doc = $('doc'), side = $('side'), add = $('add'), show = $('show');
+const kept = host.getState() || {}, remember = () => host.setState({ show: show.checked, metaOpen }); let metaOpen = !!kept.metaOpen;
 let data = null, last = '', active = null, draft = null, picked = null, replies = {}, busy = false, frames = new Map();
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 let toastTimer; function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6000); }
@@ -25,9 +26,14 @@ function visible() {
   const done = show.checked ? data.resolved.map(r => ({ ...r, id: r.key, thread: r.id, done: true })) : [];
   return [...data.threads, ...done].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
 }
+function showMeta() {
+  const m = doc.querySelector('.meta'), b = $('meta'); b.hidden = !m; if (!m) return;
+  const n = new Set([...m.querySelectorAll('.hl')].flatMap(r => r.dataset.c.split(' ')).filter(id => data.threads.some(t => t.id === id))).size;
+  m.hidden = !metaOpen; b.setAttribute('aria-expanded', metaOpen); b.textContent = metaOpen ? 'Hide front matter' : `Show front matter${n ? ` (${n} open)` : ''}`;
+}
 function draw() {
   const focus = document.activeElement && document.activeElement.dataset.key, sel = focus && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
-  paint(); theme();
+  paint(); theme(); showMeta();
   for (const i of doc.querySelectorAll('img[data-src]')) i.src = i.dataset.src.startsWith('/') ? data.root + i.dataset.src : new URL(i.dataset.src, data.folder);
   for (const i of doc.querySelectorAll('img')) i.onload = place;
   for (const r of runs()) if (!show.checked && r.classList.contains('done')) r.classList.remove('hl', 'done');
@@ -129,7 +135,7 @@ function activate(id, scroll) {
   active = id;
   for (const r of doc.querySelectorAll('.on')) r.classList.remove('on');
   for (const c of side.children) c.classList.toggle('on', c.dataset.id === id || c.dataset.id === 'draft');
-  const m = id ? marksFor(id) : []; m.forEach(r => r.classList.add('on'));
+  const m = id ? marksFor(id) : []; if (scroll && m[0] && m[0].closest('.meta') && !metaOpen) { metaOpen = true; showMeta(); } m.forEach(r => r.classList.add('on'));
   const own = [...visible(), ...(draft ? [draft] : [])].find(t => t.id === id); for (const [i, f] of frames) f.box.classList.toggle('on', !!own && own.block === i);
   tell(); if (scroll && !m[0] && own && frames.has(own.block)) frames.get(own.block).box.scrollIntoView({ block: 'nearest' });
   if (scroll && m[0]) { const b = m[0].getBoundingClientRect(); if (b.top < 60 || b.bottom > innerHeight) m[0].scrollIntoView({ block: 'center' }); }
@@ -142,7 +148,7 @@ function place() {
   let below = 0;
   const threads = visible(), items = cards.map(c => {
     const id = c.dataset.id, own = id === 'draft' ? draft : threads.find(t => t.id === id), f = own && own.block != null && frames.get(own.block);
-    const m = f ? [] : c.dataset.id === 'draft' ? [] : marksFor(c.dataset.id);
+    const m = f ? [] : c.dataset.id === 'draft' ? [] : marksFor(c.dataset.id).map(r => r.closest('[hidden]') ? doc : r); // hidden front matter sits at the top
     const y = f ? f.box.getBoundingClientRect().top - top0 + (f.places[id] || 0) : m[0] ? m[0].getBoundingClientRect().top - top0 : c.dataset.id === 'draft' ? draft.y : null; if (y != null) below = Math.max(below, y);
     return { c, y, h: c.offsetHeight + 10 };
   });
@@ -163,6 +169,7 @@ function readSelection() {
   const s = getSelection(); if (!s.rangeCount || s.isCollapsed || !doc.contains(s.getRangeAt(0).commonAncestorContainer)) { if (!picked || picked.block === undefined) hidePick(); return; }
   const range = s.getRangeAt(0); let start = null, end = null;
   for (const r of runs()) {
+    if (r.closest('[hidden]')) continue;
     const t = r.firstChild; if (!range.intersectsNode(t)) continue;
     const a = range.startContainer === t ? range.startOffset : 0, b = range.endContainer === t ? range.endOffset : t.length; if (a >= b) continue;
     if (start === null) start = +r.dataset.s + a; end = +r.dataset.s + b;
@@ -194,8 +201,9 @@ doc.addEventListener('click', e => {
   if (!getSelection().isCollapsed) return;
   activate(m ? m.dataset.c.split(' ').find(id => side.querySelector(`[data-id="${CSS.escape(id)}"]`)) : null);
 });
-const kept = host.getState() || {}; show.checked = !!kept.show;
-show.onchange = () => { host.setState({ show: show.checked }); draw(); };
+show.checked = !!kept.show;
+show.onchange = () => { remember(); draw(); };
+$('meta').onclick = () => { metaOpen = !metaOpen; remember(); showMeta(); place(); };
 $('ask').onclick = () => act('ask');
 addEventListener('resize', place);
 new MutationObserver(tell).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // a new theme
