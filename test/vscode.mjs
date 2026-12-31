@@ -42,17 +42,21 @@ try {
   const rpc = async (method, params) => { const n = ++id; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n'); const m = await until(method, () => got.get(n)); assert.ok(!m.error && !m.result.isError, JSON.stringify(m)); return m.result; };
   await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Copilot', version: '1' } });
   const tool = async (name, args) => (await rpc('tools/call', { name, arguments: args })).content[0].text;
-  const listed = await tool('list_comments', {}); assert.match(listed, /Move this to April/); const tid = /"id":\s*"([^"]+)"|\b(c?[0-9a-f]{6,})\b/.exec(listed); const cid = tid[1] || tid[2];
-  await tool('reply_to_comment', { file: 'notes.md', id: cid, text: 'Early or late April?' });
+  const listed = await tool('list_markdown_comments', {}); assert.match(listed, /Move this to April/); const tid = /"id":\s*"([^"]+)"|\b(c?[0-9a-f]{6,})\b/.exec(listed); const cid = tid[1] || tid[2];
+  await tool('reply_to_markdown_comment', { file: 'notes.md', id: cid, text: 'Early or late April?' });
   await f.locator('.card', { hasText: 'Early or late April?' }).waitFor({ timeout: 15000 }); step("an agent's reply appears by itself");
   await f.locator('.card button', { hasText: 'Reply' }).click(); await f.locator('textarea').fill('Late.'); await f.locator('button.main').click(); await until('reply on disk', () => read('notes.md').includes('Late.')); step('a reply is saved');
-  await tool('edit_document', { file: 'notes.md', old_text: 'planned for March', new_text: 'planned for late April' }); await tool('resolve_comment', { file: 'notes.md', id: cid, note: 'Moved.' }); mcp.kill();
+  await tool('edit_document', { file: 'notes.md', old_text: 'planned for March', new_text: 'planned for late April' }); await tool('resolve_markdown_comment', { file: 'notes.md', id: cid, note: 'Moved.' }); mcp.kill();
   await until('page updated', async () => (await f.locator('#doc').innerText()).includes('late April')); await until('card gone', async () => await f.locator('.card').count() === 0); step('an agent edit and resolve appear by themselves');
   await f.locator('#toggle').click(); const done = f.locator('.card.done', { hasText: 'Moved.' }); await done.waitFor(); assert.ok(await f.locator('#doc .hl.done').count() > 0); step('the resolved thread shows on the new text');
   await done.locator('button', { hasText: 'Reopen' }).click(); await until('reopened', () => /comment/.test(read('notes.md'))); await f.locator('.card:not(.done)', { hasText: 'Late.' }).waitFor(); step('a thread can be reopened');
   await f.locator('.card:not(.done) button', { hasText: 'Resolve' }).click(); await until('resolved by hand', () => !/<!--/.test(read('notes.md'))); await select(f, 'draft'); await f.locator('#add').click(); await f.locator('textarea').fill('Is it final?'); await page.waitForTimeout(400); await f.locator('button.main').click(); await until('front matter comment', () => /^---\nowner: Ana\nstatus: draft\ntags: \[launch, billing\]\n---\n[\s\S]*Is it final/.test(read('notes.md'))); await f.locator('.card', { hasText: 'Is it final?' }).waitFor(); assert.equal(await f.locator('.meta .hl:not(.done)').innerText(), 'draft'); await page.waitForTimeout(400); await shot('front');
   const xs = await f.evaluate(() => ['doc', 'meta', 'summary', 'toggle', 'ask'].map(i => document.getElementById(i).getBoundingClientRect().left)); assert.ok(Math.abs(xs[0] - xs[1]) < 30 && xs[2] - xs[1] > 300 && xs[2] < xs[3] && xs[3] < xs[4], 'top bar order ' + xs); await f.locator('#meta').click(); await page.waitForTimeout(400); assert.equal(await f.locator('#meta').textContent(), 'Show front matter (1 open)'); await shot('folded'); await f.locator('.card:not(.done) blockquote').click(); assert.ok(await f.locator('.meta .hl:not(.done)').isVisible()); step('a comment on the front matter');
   await f.locator('.card:not(.done) button', { hasText: 'Resolve' }).click(); await until('resolved', () => !/<!--/.test(read('notes.md'))); step('a thread can be resolved by hand');
+  // An agent with no tools: it only edits the file, the way the button's message says.
+  await select(f, 'the review'); await f.locator('#add').click(); await f.locator('textarea').fill('Which one?'); await page.waitForTimeout(400); await f.locator('button.main').click(); await until('plain comment', () => read('notes.md').includes('Which one? -->'));
+  fs.writeFileSync(path.join(docs, 'notes.md'), read('notes.md').replace('the review<!--', 'the design review<!--').replace('Which one? -->', 'Which one? --><!-- resolved from Copilot: Named the review. -->'));
+  await until('marker tidied', () => !/<!--/.test(read('notes.md'))); await f.locator('.card.done', { hasText: 'Named the review.' }).waitFor(); assert.match(await f.locator('.card.done', { hasText: 'Named the review.' }).innerText(), /Resolved by Copilot/); assert.match(read('notes.md'), /after the design review\.\n/); step('a comment resolved only by editing the file');
   }
   if (part !== 'text') {
   const lit = () => f.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mark').trim());
@@ -70,7 +74,8 @@ try {
   await run('Chat: Focus on Chat View').catch(() => {}); await page.waitForTimeout(500);
   await run('MCP: List Servers'); await page.waitForTimeout(1500); await shot('mcp');
   assert.match(await page.locator('.quick-input-widget').innerText(), /Markdown comments/); step('VS Code offers the comment tools to Copilot'); await page.keyboard.press('Escape');
-  await f.locator('#ask').click(); await page.waitForTimeout(3000); await shot('ask');
+  await run('Chat: Configure Skills'); await page.waitForTimeout(1500); await shot('skills'); await until('skill listed', async () => /markdown-comments/.test(await page.locator('body').innerText()), 5000); step('Copilot knows how comments in files work'); await page.keyboard.press('Escape');
+  await f.locator('#ask').click(); await until('chat has the comments', async () => /Add a week here/.test(await page.locator('.interactive-session').first().innerText())); step('Ask Copilot sends the comments themselves'); await page.waitForTimeout(1000); await shot('ask');
   }
 } catch (e) { console.error('FAILED', e.message); if (page) await page.screenshot({ path: path.join(work, 'fail.png') }).catch(() => {}); console.error(work, log.split('\n').filter(l => /davidbocage|mdReader|Extension/i.test(l)).slice(-8).join('\n')); process.exitCode = 1; }
 finally { await browser?.close().catch(() => {}); try { process.kill(-app.pid); } catch {} process.exit(); }

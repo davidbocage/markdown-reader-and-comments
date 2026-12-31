@@ -6,9 +6,10 @@ import crypto from 'node:crypto';
 import * as core from '../lib/core.js';
 import * as files from '../lib/files.js';
 import { view, carry } from '../lib/view.js';
+import { askFor } from '../lib/ask.js';
 import { startBlockServer } from '../lib/blockserver.js';
 
-const VIEW = 'mdReader.reader', PROMPT = f => `Handle my open comments in ${f}. Use the markdown comments tools: list the comments, make each change, then resolve it with a short note. If something is unclear, reply in the thread instead.`;
+const VIEW = 'mdReader.reader';
 const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 const rootOf = uri => { const f = vscode.workspace.getWorkspaceFolder(uri); return fs.realpathSync(f ? f.uri.fsPath : path.dirname(uri.fsPath)); };
 
@@ -62,7 +63,7 @@ class Reader {
       reply: b => write(document, core.replied(document.getText(), b.id, b.text)),
       resolve: b => { const r = core.resolved(document.getText(), b.id); files.archive(full, [r.entry]); return write(document, r.text); },
       reopen: b => { const text = document.getText(); return write(document, core.reopen(text, files.unarchive(full, b.id, b.resolvedAt), core.parse(text))); },
-      ask: () => ask(path.relative(root, full).split(path.sep).join('/')),
+      ask: async () => { if (document.isDirty) await document.save(); return ask(askFor(document.getText(), path.relative(root, full).split(path.sep).join('/'))); },
       open: b => { const to = files.inside(root, path.resolve(path.dirname(full), b.path)); return vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(to), VIEW); },
     };
     let timer; const push = () => { clearTimeout(timer); timer = setTimeout(() => webview.postMessage({ push: doc() }), 80); };
@@ -72,6 +73,15 @@ class Reader {
       try { const lost = core.lostThreads(saved, text, files.readArchive(full)); if (lost.length) files.archive(full, lost); } catch (e) { console.error(e); }
       saved = text;
     };
+    // Threads an agent marked as resolved in the text go to the history once the file has been quiet for a moment.
+    let quiet; const tidy = () => { clearTimeout(quiet); quiet = setTimeout(async () => {
+      if (document.isDirty) return; // comes back on save
+      try {
+        const r = core.settle(document.getText()); if (!r.entries.length) return;
+        const had = files.readArchive(full), last = e => e.replies.at(-1)?.text; files.archive(full, r.entries.filter(e => !had.some(h => h.id === e.id && last(h) === last(e)))); await write(document, r.text);
+      } catch (e) { console.error(e); }
+    }, 2000); };
+    tidy();
     const pattern = new vscode.RelativePattern(vscode.Uri.file(root), '**/*.{html,htm,css,json}'), watcher = vscode.workspace.createFileSystemWatcher(pattern);
     const touched = uri => { if (!uri.fsPath.endsWith('.json') || path.basename(uri.fsPath) === path.basename(files.archivePath(full))) push(); };
     const undone = [vscode.TextDocumentChangeReason.Undo, vscode.TextDocumentChangeReason.Redo];
@@ -80,16 +90,16 @@ class Reader {
       vscode.workspace.onDidChangeTextDocument(e => {
         if (e.document !== document || !e.contentChanges.length) return;
         if (undone.includes(e.reason)) saved = document.getText(); else if (!document.isDirty) notice();
-        push();
+        push(); tidy();
       }),
-      vscode.workspace.onDidSaveTextDocument(d => { if (d === document) { notice(); push(); } }),
+      vscode.workspace.onDidSaveTextDocument(d => { if (d === document) { notice(); push(); tidy(); } }),
       vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('markdownReader', document.uri)) push(); }),
       webview.onDidReceiveMessage(async m => {
         const reply = r => webview.postMessage({ id: m.id, ...r });
         try { if (!Object.hasOwn(actions, m.action)) throw new Error('Unknown action'); await actions[m.action](m.body || {}); reply({ result: doc() }); } catch (e) { reply({ error: e.message }); }
       }),
     ];
-    panel.onDidDispose(() => { clearTimeout(timer); subs.forEach(s => s.dispose()); });
+    panel.onDidDispose(() => { clearTimeout(timer); clearTimeout(quiet); subs.forEach(s => s.dispose()); });
 
     const file = f => webview.asWebviewUri(vscode.Uri.joinPath(dist, f));
     webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -102,8 +112,7 @@ class Reader {
   }
 }
 
-async function ask(file) {
-  const query = PROMPT(file);
+async function ask(query) {
   try { await vscode.commands.executeCommand('workbench.action.chat.open', { query, mode: 'agent' }); }
   catch { await vscode.env.clipboard.writeText(query); vscode.window.showInformationMessage('Chat is not available here, so the request was copied. Paste it into your agent.'); }
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import * as core from '../lib/core.js'; import * as files from '../lib/files.js'; import { view, carry } from '../lib/view.js';
+import * as core from '../lib/core.js'; import * as files from '../lib/files.js'; import { askFor } from '../lib/ask.js'; import { view, carry } from '../lib/view.js';
 const sample = fs.readFileSync(new URL('./sample.md', import.meta.url), 'utf8');
 const plain = h => h.replace(/<span[^>]*>|<\/span>/g, '').replace(/\s+/g, ' ').replace(/> | </g, m => m.trim());
 const runs = h => [...h.matchAll(/data-s="(\d+)"[^>]*>([^<]*)</g)].map(m => [+m[1], m[2].replace(/&#x([0-9A-F]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&lt;/g, '<').replace(/&amp;/g, '&')]);
@@ -75,4 +75,14 @@ test('front matter table: values, lists, and anything else as written', () => {
   assert.equal(show('a: "x: y"\nb: [one, two]\n# note\nc:'), '<tr><th>a</th><td>x: y</td></tr><tr><th>b</th><td>one two</td></tr><tr><th>c</th><td></td></tr>');
   assert.match(show('a:\n  b: 1\n  c: 2'), /b: 1 c: 2/); assert.match(show('a: |\n  long\n  text'), /\| long text/); assert.match(show('- one\n- two'), /- one - two/); assert.match(show('a:\n  - b: 1\n    c: 2'), /- b: 1 c: 2/);
   assert.match(core.render('---\na: 1\n---\n\nText\n', []), /^\s*<div class="meta"/);
+});
+test('an agent can resolve or answer by editing the text', () => {
+  const text = '---\ntags: [old, x]\n---\n<!-- comment on "old": remove -->\n\n# T\n\n[Say it.]<!-- comment on "[Say it.]": invent one -->\n\nEnd.<!-- comment on "End": why? -->\n';
+  const ask = askFor(text, 'a.md'); assert.match(ask, /3 open comments in a\.md/); assert.match(ask, /Line 2, on "old": remove/); assert.match(ask, /on "\[Say it\.\]": invent one/);
+  assert.equal(core.parse('x<!-- comment on "x": y -->\n\n' + ask.split('For each')[1]).filter(t => t.done).length, 0);
+  const done = text.replace('old, ', '').replace('remove -->', 'remove --><!-- resolved from Copilot: Removed the tag. -->').replace('[Say it.]<', 'All is well.<').replace('invent one -->', 'invent one -->\n<!-- resolved: Wrote one. -->').replace('why? -->', 'why? --><!-- reply from Copilot: Which end? -->');
+  assert.equal(files.collectText(done, 'a.md').filter(c => c.waiting).length, 0);
+  const r = core.settle(done); assert.equal(r.text, '---\ntags: [x]\n---\n\n# T\n\nAll is well.\n\nEnd.<!-- comment on "End": why? --><!-- reply from Copilot: Which end? -->\n');
+  assert.deepEqual(r.entries.map(e => [e.resolvedBy, e.replies.at(-1).text]), [['Copilot', 'Removed the tag.'], ['Agent', 'Wrote one.']]); assert.equal(core.parse(r.text)[0].waiting, false);
+  const v = view(r.text, r.entries, k => k); assert.equal(v.resolved[1].placed, true);
 });

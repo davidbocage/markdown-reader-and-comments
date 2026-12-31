@@ -31,7 +31,7 @@ To open every markdown file in the reader, add this to your VS Code settings:
 
 ## Work with your agent
 
-**Copilot in VS Code:** click "Ask Copilot" at the top of the reader. The extension gives Copilot the tools to list, answer and resolve comments; VS Code may ask you to allow them the first time. The page updates as Copilot works.
+**Copilot in VS Code:** click "Ask Copilot" at the top of the reader. It sends your comments to the chat, with how to answer them in the file, and the page updates as Copilot works. You can also type "handle my comments in plan.md" yourself.
 
 **Copilot CLI or Claude Desktop:** run "Markdown Reader: Connect an Agent outside VS Code" from the Command Palette. It copies the setup to paste, which needs Node.js. Then ask: "Handle my open comments."
 
@@ -63,7 +63,8 @@ Search for "Markdown Reader" in the VS Code settings. Colours follow your VS Cod
 
 - **Open threads** are in the markdown file, as HTML comments that do not show when the file is rendered.
 - **Resolved threads** move to a hidden file beside the document, such as `.plan.md.comments.json`. Commit it to share the history, or add `.*.comments.json` to `.gitignore`.
-- If an agent deletes a comment without using the tools, the history keeps it only while the document is open in the reader.
+- **Agents without the tools** can edit the file directly. Adding `<!-- resolved from Copilot: what changed -->` straight after a thread moves it to the history the next time the document is open in the reader.
+- If an agent deletes a comment instead, the history keeps it only while the document is open in the reader.
 - `<details>` sections show their contents, always open.
 
 ## Development
