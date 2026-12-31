@@ -60,3 +60,13 @@ test('a comment deleted by hand is kept, a resolved one is not kept twice', () =
   assert.equal(core.lostThreads(text, 'one two', []).length, 1); assert.equal(core.lostThreads(text, r.text, [r.entry]).length, 0);
   const v = view(r.text, [r.entry], k => k); assert.equal(v.resolved[0].placed, true); assert.equal(v.threads.length, 0);
 });
+test('front matter is shown, and can be commented on without breaking it', () => {
+  for (const nl of ['\n', '\r\n']) {
+    const front = ['---', 'title: Launch plan', 'tags:', '  - one', '  - two', '---'].join(nl), text = front + nl + nl + '# Hello' + nl;
+    const html = core.render(text, []); assert.match(html, /<pre class="meta"/); for (const [s, t] of runs(html)) assert.equal(text.slice(s, s + t.length).replace(/\r/g, ''), t.replace(/\r/g, ''));
+    const at = text.indexOf('Launch plan'), made = core.commented(text, at, at + 11, 'Shorter'); assert.ok(made.startsWith(front + nl));
+    const [t] = core.parse(made); assert.equal(made.slice(...core.placeOpen(made, t)), 'Launch plan');
+    assert.ok(!/Shorter/.test(core.render(made, []))); assert.equal(core.resolved(made, t.id).text, text);
+  }
+  assert.ok(!/meta/.test(core.render('---\n---\n\nx\n', [])));
+});

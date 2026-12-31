@@ -17,6 +17,7 @@ main { display:grid; grid-template-columns:minmax(0, var(--width)) 320px; gap:36
 #doc h1, #doc h2, #doc h3 { line-height:1.25; margin:1.6em 0 .5em; } #doc h1 { font-size:2em; } #doc h2 { font-size:1.45em; } #doc h3 { font-size:1.17em; }
 #doc a { color:var(--accent); } #doc img { max-width:100%; }
 #doc pre { background:var(--panel); padding:12px 14px; border-radius:8px; overflow:auto; line-height:1.5; }
+#doc pre.meta { font:inherit; font-size:.88em; color:var(--soft); white-space:pre-wrap; overflow-wrap:anywhere; background:none; border:1px solid var(--line); }
 #doc code { font:.88em ui-monospace, Menlo, Consolas, monospace; background:var(--panel); padding:.1em .3em; border-radius:4px; } #doc pre code { padding:0; background:none; }
 #doc table { border-collapse:collapse; display:block; overflow:auto; } #doc th, #doc td { border:1px solid var(--line); padding:5px 11px; text-align:left; }
 #doc blockquote { margin:1em 0; padding-left:16px; border-left:3px solid var(--line); color:var(--soft); } #doc hr { border:0; border-top:1px solid var(--line); }

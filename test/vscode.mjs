@@ -4,7 +4,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 const { chromium } = createRequire(import.meta.url)(process.env.PW || 'playwright');
 const { CODE, VSIX } = process.env, part = process.argv[2] || 'all', shots = process.argv[3], work = fs.mkdtempSync(path.join(os.tmpdir(), 'mdvs-')), docs = path.join(work, 'plans'), user = path.join(work, 'user');
 fs.cpSync(new URL('../example', import.meta.url).pathname, docs, { recursive: true });
-fs.writeFileSync(path.join(docs, 'notes.md'), '# Notes\n\nThe launch is planned for March, after the review.\n\nSee [the roadmap](roadmap.md).\n');
+fs.writeFileSync(path.join(docs, 'notes.md'), '---\nowner: Ana\nstatus: draft\n---\n\n# Notes\n\nThe launch is planned for March, after the review.\n\nSee [the roadmap](roadmap.md).\n');
 const put = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); };
 put(path.join(docs, '.vscode/settings.json'), { 'markdownReader.htmlInclude': ['lib/plan.css', 'lib/plan.js'] });
 put(path.join(user, 'User/settings.json'), { 'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'workbench.colorTheme': process.env.THEME || 'Default Light Modern', 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'window.commandCenter': false, 'chat.disableAIFeatures': false, 'workbench.secondarySideBar.defaultVisibility': 'hidden' });
@@ -26,6 +26,7 @@ try {
 
   await page.locator('.editor-actions [aria-label*="Open in Reader"]').click({ timeout: 30000 });
   let f = await reader('Notes'); step('the button in the title bar opens the reader');
+  assert.match(await f.locator('#doc pre.meta').innerText(), /owner: Ana\nstatus: draft/); step('front matter is shown'); await shot('front');
 
   if (part !== 'blocks') {
   await select(f, 'planned for March'); await f.locator('#add').click(); await f.locator('textarea').fill('Move this to April.'); await f.locator('button.main').click();
@@ -47,7 +48,8 @@ try {
   await until('page updated', async () => (await f.locator('#doc').innerText()).includes('late April')); await until('card gone', async () => await f.locator('.card').count() === 0); step('an agent edit and resolve appear by themselves');
   await f.locator('#toggle').click(); const done = f.locator('.card.done', { hasText: 'Moved.' }); await done.waitFor(); assert.ok(await f.locator('#doc .hl.done').count() > 0); step('the resolved thread shows on the new text');
   await done.locator('button', { hasText: 'Reopen' }).click(); await until('reopened', () => /comment/.test(read('notes.md'))); await f.locator('.card:not(.done)', { hasText: 'Late.' }).waitFor(); step('a thread can be reopened');
-  await f.locator('.card button', { hasText: 'Resolve' }).click(); await until('resolved', () => !/<!--/.test(read('notes.md'))); step('a thread can be resolved by hand');
+  await f.locator('.card:not(.done) button', { hasText: 'Resolve' }).click(); await until('resolved by hand', () => !/<!--/.test(read('notes.md'))); await select(f, 'draft'); await f.locator('#add').click(); await f.locator('textarea').fill('Is it final?'); await page.waitForTimeout(400); await f.locator('button.main').click(); await until('front matter comment', () => /^---\nowner: Ana\nstatus: draft\n---\n[\s\S]*Is it final/.test(read('notes.md'))); await f.locator('.card', { hasText: 'Is it final?' }).waitFor(); assert.equal(await f.locator('#doc pre.meta .hl:not(.done)').innerText(), 'draft'); step('a comment on the front matter');
+  await f.locator('.card:not(.done) button', { hasText: 'Resolve' }).click(); await until('resolved', () => !/<!--/.test(read('notes.md'))); step('a thread can be resolved by hand');
   }
   if (part !== 'text') {
 
