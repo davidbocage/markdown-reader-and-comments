@@ -1,33 +1,21 @@
 'use strict';
+// The page inside the editor tab. It talks to the extension through messages.
+const host = acquireVsCodeApi(), waiting = new Map(); let calls = 0;
 const $ = id => document.getElementById(id), doc = $('doc'), side = $('side'), add = $('add'), show = $('show');
-let file = null, data = null, active = null, draft = null, picked = null, replies = {}, busy = false, frames = new Map();
+let data = null, last = '', active = null, draft = null, picked = null, replies = {}, busy = false, frames = new Map();
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 let toastTimer; function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6000); }
-async function api(path, body) {
-  const r = await fetch('/api/' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
-}
+const api = (action, body) => new Promise((ok, fail) => { const id = ++calls; waiting.set(id, [ok, fail]); host.postMessage({ id, action, body }); });
+// Nothing moves while a button is held down, or the click would miss it.
+let held = false, later = null;
+const release = () => { if (!held) return; held = false; const d = later; later = null; d ? take(d) : place(); };
+side.addEventListener('pointerdown', () => held = true, true);
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, e => { if (t !== 'blur' || e.target === window) setTimeout(release); }, true);
+function take(d) { if (held) { later = d; return; } const s = JSON.stringify(d); if (s === last) return; last = s; data = d; draw(); }
 async function act(path, body, after) {
   if (busy) return; busy = true;
-  try { const d = await api(path, { file, ...body }); if (after) after(d); if (d.file === file) { data = d; draw(); } loadFiles(); return true; }
+  try { const d = await api(path, body); if (after) after(d); last = ''; take(d); return true; }
   catch (e) { toast(e.message); } finally { busy = false; }
-}
-
-async function loadFiles() {
-  const { name, files } = await api('files');
-  $('files').replaceChildren(el('h1', { textContent: name }), ...files.map(f => {
-    const a = el('a', { href: '#' + encodeURI(f.file) }, el('span', { textContent: f.file }));
-    if (f.open) a.append(el('small', { className: f.forYou ? 'ask' : '', textContent: f.open, title: f.open + ' open' + (f.forYou ? `, ${f.forYou} waiting for you` : '') }));
-    if (f.file === file) a.setAttribute('aria-current', 'page');
-    return a;
-  }));
-  return files;
-}
-async function open(f) {
-  if (f !== file) { active = draft = null; replies = {}; }
-  file = f; hidePick();
-  try { data = await api('doc?file=' + encodeURIComponent(f)); } catch (e) { data = null; doc.replaceChildren(el('p', { className: 'empty', textContent: e.message })); side.replaceChildren(); return; }
-  document.title = f; $('name').textContent = f; draw();
 }
 
 // ---- drawing
@@ -40,12 +28,12 @@ function visible() {
 function draw() {
   const focus = document.activeElement && document.activeElement.dataset.key, sel = focus && [document.activeElement.selectionStart, document.activeElement.selectionEnd];
   paint(); theme();
-  for (const i of doc.querySelectorAll('img[data-src]')) i.src = `/api/image?file=${encodeURIComponent(file)}&src=${encodeURIComponent(i.dataset.src)}`;
+  for (const i of doc.querySelectorAll('img[data-src]')) i.src = i.dataset.src.startsWith('/') ? data.root + i.dataset.src : new URL(i.dataset.src, data.folder);
   for (const i of doc.querySelectorAll('img')) i.onload = place;
   for (const r of runs()) if (!show.checked && r.classList.contains('done')) r.classList.remove('hl', 'done');
   if (draft && draft.version !== data.version) draft.stale = true;
   const list = visible(), asks = data.threads.filter(t => !t.waiting).length, n = data.threads.length;
-  $('summary').textContent = n ? `${n} open${asks ? `, ${asks} waiting for you` : ''}` : 'No open comments';
+  $('ask').hidden = !n; $('summary').textContent = n ? `${n} open${asks ? `, ${asks} waiting for you` : ''}` : 'No open comments';
   $('toggle').hidden = !data.resolved.length; $('toggle').lastElementChild.textContent = `Show resolved (${data.resolved.length})`;
   side.replaceChildren(...list.map(card), ...(draft ? [composer()] : []));
   if (!list.length && !draft) side.append(el('p', { className: 'empty', textContent: 'Select some text to comment on it.' }));
@@ -98,13 +86,11 @@ addEventListener('message', e => {
   }
   if (m.type === 'hit' && side.querySelector(`[data-id="${CSS.escape(String(m.id))}"]`)) activate(m.id);
 });
-const night = matchMedia('(prefers-color-scheme: dark)'); let stamp = null, warned = '';
+const sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [sheet]; let warned = '';
 function theme() {
-  const { mode, stamp: s } = data.theme; document.documentElement.className = mode === 'system' ? (night.matches ? 'dark' : 'light') : mode;
-  if (stamp !== null && stamp !== s) $('theme').href = '/theme.css?' + s; stamp = s;
+  sheet.replaceSync(data.css);
   const w = data.problems.join(' '); if (w && w !== warned) toast(w); warned = w;
 }
-night.onchange = () => data && theme();
 const message = m => el('p', { className: 'msg' }, el('b', { textContent: m.from || 'You' }), m.text);
 function box(key, label, value, onSend, onCancel, onInput) {
   const send = el('button', { className: 'main', textContent: label, disabled: !value.trim() });
@@ -150,7 +136,7 @@ function activate(id, scroll) {
 }
 // Cards sit level with their text; the active one keeps its place and the others make room.
 function place() {
-  if (!data || innerWidth <= 760) return;
+  if (!data || held || innerWidth <= 640) return;
   const top0 = side.getBoundingClientRect().top, cards = [...side.querySelectorAll('.card')];
   let below = 0;
   const threads = visible(), items = cards.map(c => {
@@ -195,22 +181,18 @@ add.onmousedown = e => e.preventDefault(); // keep the selection
 add.onclick = () => { if (picked) compose(picked); };
 doc.addEventListener('click', e => {
   const a = e.target.closest('a'), m = e.target.closest('.hl');
-  if (a) { const h = a.getAttribute('href') || ''; if (/^[^:#]+\.(md|markdown)(#.*)?$/i.test(h)) { e.preventDefault(); location.hash = encodeURI(decodeURI(new URL(h.split('#')[0], 'http://x/' + encodeURI(file)).pathname.slice(1))); } else if (h.startsWith('#')) e.preventDefault(); return; }
+  if (a) { const h = a.getAttribute('href') || ''; if (/^[^:#]+\.(md|markdown)(#.*)?$/i.test(h)) { e.preventDefault(); act('open', { path: decodeURI(h.split('#')[0]) }); } else if (h.startsWith('#')) e.preventDefault(); return; }
   if (!getSelection().isCollapsed) return;
   activate(m && !m.classList.contains('draft') ? m.dataset.c.split(' ').find(id => side.querySelector(`[data-id="${CSS.escape(id)}"]`)) : null);
 });
-show.onchange = () => { try { localStorage.showResolved = show.checked ? '1' : ''; } catch {} draw(); };
-$('menu').onclick = () => $('menu').setAttribute('aria-expanded', $('files').classList.toggle('shown'));
+const kept = host.getState() || {}; show.checked = !!kept.show;
+show.onchange = () => { host.setState({ show: show.checked }); draw(); };
+$('ask').onclick = () => act('ask');
 addEventListener('resize', place);
-addEventListener('hashchange', route);
-async function route() {
-  $('files').classList.remove('shown'); let f = decodeURI(location.hash.slice(1));
-  if (!f) { const all = await loadFiles(); if (!all.length) { doc.replaceChildren(el('p', { className: 'empty', textContent: 'There are no markdown files in this folder.' })); return; } f = (all.find(x => x.open) || all.find(x => /^readme\.md$/i.test(x.file)) || all[0]).file; }
-  await open(f); loadFiles();
-}
-try { show.checked = !!localStorage.showResolved; } catch {}
-const events = new EventSource('/api/events');
-events.onmessage = async e => { const c = JSON.parse(e.data); loadFiles(); if (c.includes(file)) { const y = scrollY; await open(file); scrollTo(0, y); } };
-events.onerror = () => toast('The reader has stopped. Start it again to keep commenting.');
-events.onopen = () => { $('toast').hidden = true; if (file) open(file); };
-route();
+addEventListener('message', e => {
+  if (e.source !== window && [...frames.values()].some(f => f.view && f.view.contentWindow === e.source)) return; // blocks cannot pose as the extension
+  const m = e.data; if (!m) return;
+  if (m.push) return take(m.push);
+  const w = waiting.get(m.id); if (!w) return; waiting.delete(m.id); m.error ? w[1](new Error(m.error)) : w[0](m.result);
+});
+api('doc').then(take, e => toast(e.message));

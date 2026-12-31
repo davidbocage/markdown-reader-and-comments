@@ -1,0 +1,67 @@
+// Drives the packaged extension in a real VS Code: CODE=/path/to/code VSIX=file.vsix node test/vscode.mjs [text|blocks|all] [screenshot folder]
+import { spawn, execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import assert from 'node:assert';
+const { chromium } = createRequire(import.meta.url)(process.env.PW || 'playwright');
+const { CODE, VSIX } = process.env, part = process.argv[2] || 'all', shots = process.argv[3], work = fs.mkdtempSync(path.join(os.tmpdir(), 'mdvs-')), docs = path.join(work, 'plans'), user = path.join(work, 'user');
+fs.cpSync(new URL('../example', import.meta.url).pathname, docs, { recursive: true });
+fs.writeFileSync(path.join(docs, 'notes.md'), '# Notes\n\nThe launch is planned for March, after the review.\n\nSee [the roadmap](roadmap.md).\n');
+const put = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); };
+put(path.join(docs, '.vscode/settings.json'), { 'markdownReader.htmlInclude': ['lib/plan.css', 'lib/plan.js'] });
+put(path.join(user, 'User/settings.json'), { 'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'workbench.colorTheme': process.env.THEME || 'Default Light Modern', 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'window.commandCenter': false, 'chat.disableAIFeatures': false, 'workbench.secondarySideBar.defaultVisibility': 'hidden' });
+const flags = ['--no-sandbox', '--user-data-dir', user, '--extensions-dir', path.join(work, 'ext')], port = 9300 + process.pid % 500;
+const cli = path.join(path.dirname(CODE), 'bin/code'); execFileSync(cli, [...flags, '--install-extension', VSIX], { stdio: 'pipe' });
+const app = spawn(CODE, [...flags, '--disable-gpu', '--skip-welcome', '--skip-release-notes', `--remote-debugging-port=${port}`, docs, path.join(docs, 'notes.md')], { stdio: 'pipe', detached: true });
+let log = ''; app.stderr.on('data', d => log += d); app.stdout.on('data', d => log += d);
+const until = async (what, fn, ms = 20000) => { const end = Date.now() + ms; let err; while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch (e) { err = e; } await new Promise(r => setTimeout(r, 150)); } throw new Error(`Timed out: ${what}${err ? ` (${err.message.split('\n')[0]})` : ''}`); };
+const read = f => fs.readFileSync(path.join(docs, f), 'utf8'), step = m => console.log('ok', m);
+let browser, page;
+try {
+  browser = await until('VS Code starts', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
+  page = await until('window', () => browser.contexts()[0].pages().find(p => p.url().includes('workbench')));
+  await page.setViewportSize({ width: 1400, height: 860 }).catch(() => {});
+  const shot = n => shots && page.screenshot({ path: path.join(shots, n + '.png') });
+  const reader = title => until('reader ' + title, async () => { for (const f of page.frames()) if (await f.locator('#doc h1', { hasText: title }).isVisible().catch(() => false)) return f; });
+  const run = async c => { await page.keyboard.press('F1'); await page.keyboard.type(c); await page.waitForTimeout(500); await page.keyboard.press('Enter'); };
+  const select = (f, words) => f.evaluate(w => { for (const r of document.querySelectorAll('[data-s]')) { const i = r.firstChild.data.indexOf(w); if (i >= 0) { getSelection().setBaseAndExtent(r.firstChild, i, r.firstChild, i + w.length); return; } } throw new Error('no ' + w); }, words);
+
+  await page.locator('.editor-actions [aria-label*="Open in Reader"]').click({ timeout: 30000 });
+  let f = await reader('Notes'); step('the button in the title bar opens the reader');
+
+  if (part !== 'blocks') {
+  await select(f, 'planned for March'); await f.locator('#add').click(); await f.locator('textarea').fill('Move this to April.'); await f.locator('button.main').click();
+  await until('comment on disk', () => read('notes.md').includes('planned for March<!-- comment on "planned for March": Move this to April. -->')); step('a comment is saved in the file');
+  await f.locator('.card', { hasText: 'Move this to April.' }).waitFor();
+  assert.equal(await f.locator('#ask').isVisible(), true);
+
+  const tools = await until('tools copied', () => { const p = path.join(user, 'User/globalStorage/davidbocage.markdown-reader-and-comments/server.js'); return fs.existsSync(p) && p; });
+  const mcp = spawn(CODE, [tools, 'mcp', docs], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }); let buf = '', id = 0; const got = new Map();
+  mcp.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); got.set(m.id, m); buf = buf.slice(i + 1); } });
+  const rpc = async (method, params) => { const n = ++id; mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n'); const m = await until(method, () => got.get(n)); assert.ok(!m.error && !m.result.isError, JSON.stringify(m)); return m.result; };
+  await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Copilot', version: '1' } });
+  const tool = async (name, args) => (await rpc('tools/call', { name, arguments: args })).content[0].text;
+  const listed = await tool('list_comments', {}); assert.match(listed, /Move this to April/); const tid = /"id":\s*"([^"]+)"|\b(c?[0-9a-f]{6,})\b/.exec(listed); const cid = tid[1] || tid[2];
+  await tool('reply_to_comment', { file: 'notes.md', id: cid, text: 'Early or late April?' });
+  await f.locator('.card', { hasText: 'Early or late April?' }).waitFor({ timeout: 15000 }); step("an agent's reply appears by itself");
+  await f.locator('.card button', { hasText: 'Reply' }).click(); await f.locator('textarea').fill('Late.'); await f.locator('button.main').click(); await until('reply on disk', () => read('notes.md').includes('Late.')); step('a reply is saved');
+  await tool('edit_document', { file: 'notes.md', old_text: 'planned for March', new_text: 'planned for late April' }); await tool('resolve_comment', { file: 'notes.md', id: cid, note: 'Moved.' }); mcp.kill();
+  await until('page updated', async () => (await f.locator('#doc').innerText()).includes('late April')); await until('card gone', async () => await f.locator('.card').count() === 0); step('an agent edit and resolve appear by themselves');
+  await f.locator('#toggle').click(); const done = f.locator('.card.done', { hasText: 'Moved.' }); await done.waitFor(); assert.ok(await f.locator('#doc .hl.done').count() > 0); step('the resolved thread shows on the new text');
+  await done.locator('button', { hasText: 'Reopen' }).click(); await until('reopened', () => /comment/.test(read('notes.md'))); await f.locator('.card:not(.done)', { hasText: 'Late.' }).waitFor(); step('a thread can be reopened');
+  await f.locator('.card button', { hasText: 'Resolve' }).click(); await until('resolved', () => !/<!--/.test(read('notes.md'))); step('a thread can be resolved by hand');
+  }
+  if (part !== 'text') {
+
+  await f.locator('#doc a', { hasText: 'the roadmap' }).click(); f = await reader('Project description'); step('a link to another document opens it in the reader');
+  await until('three blocks', async () => await f.locator('.block iframe').count() === 3);
+  const inner = n => f.frameLocator(`.block >> nth=${n} >> iframe`);
+  await inner(0).locator('text=Design review').first().waitFor({ timeout: 15000 }); step('an HTML block runs with the library'); await inner(1).locator('h1, h2').first().waitFor({ timeout: 15000 }); step('an HTML page is embedded'); await inner(2).locator('svg').first().waitFor({ timeout: 20000 }); step('a diagram is drawn');
+  const label = inner(0).locator('text=Design review').first(); await label.scrollIntoViewIfNeeded(); await label.evaluate(e => { const t = document.createTreeWalker(e, 4).nextNode(); getSelection().setBaseAndExtent(t, 0, t, t.length); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
+  await f.locator('#add').click(); await f.locator('textarea').fill('Add a week here.'); await page.waitForTimeout(400); /* the card slides into place */ await f.locator('button.main').click(); await until('block comment', () => /on "Design review"[^>]*: Add a week here/.test(read('roadmap.md'))); await f.locator('.card', { hasText: 'Add a week here.' }).waitFor(); step('a comment inside an HTML block');
+  await page.waitForTimeout(1200); await shot('reader');
+  await run('Chat: Focus on Chat View').catch(() => {}); await page.waitForTimeout(500);
+  await run('MCP: List Servers'); await page.waitForTimeout(1500); await shot('mcp');
+  assert.match(await page.locator('.quick-input-widget').innerText(), /Markdown comments/); step('VS Code offers the comment tools to Copilot'); await page.keyboard.press('Escape');
+  await f.locator('#ask').click(); await page.waitForTimeout(3000); await shot('ask');
+  }
+} catch (e) { console.error('FAILED', e.message); if (page) await page.screenshot({ path: path.join(work, 'fail.png') }).catch(() => {}); console.error(work, log.split('\n').filter(l => /davidbocage|mdReader|Extension/i.test(l)).slice(-8).join('\n')); process.exitCode = 1; }
+finally { await browser?.close().catch(() => {}); try { process.kill(-app.pid); } catch {} process.exit(); }

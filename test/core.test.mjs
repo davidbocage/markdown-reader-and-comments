@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import * as core from '../lib/core.js'; import * as files from '../lib/files.js';
+import * as core from '../lib/core.js'; import * as files from '../lib/files.js'; import { view, carry } from '../lib/view.js';
 const sample = fs.readFileSync(new URL('./sample.md', import.meta.url), 'utf8');
 const plain = h => h.replace(/<span[^>]*>|<\/span>/g, '').replace(/\s+/g, ' ').replace(/> | </g, m => m.trim());
 const runs = h => [...h.matchAll(/data-s="(\d+)"[^>]*>([^<]*)</g)].map(m => [+m[1], m[2].replace(/&#x([0-9A-F]+);/gi, (_, x) => String.fromCodePoint(parseInt(x, 16))).replace(/&lt;/g, '<').replace(/&amp;/g, '&')]);
@@ -40,9 +40,23 @@ test('edits skip quoted copies and refuse to swallow a marker', () => {
   assert.throws(() => files.edit(d, 'a.md', read(d).trim(), 'x'), /marker/); assert.throws(() => files.inside(d, '../../etc/passwd'), /Not a readable|No such/);
 });
 test('scripts and unsafe links do not reach the page', () => { const h = core.render('<script>x</script> [a](javascript:alert(1)) <img src=x onerror=y>', []); assert.doesNotMatch(h, /script|onerror/); });
-test('an embedded file is named from the documents folder, and unsafe theme values are dropped', async () => {
+test('an embedded file is named from the documents folder', () => {
   const d = tmp('x'); fs.mkdirSync(d + '/n'); fs.writeFileSync(d + '/n/b.md', '![P](p%201.html?v=2)\n<!-- comment: go -->\n'); fs.writeFileSync(d + '/n/p 1.html', '<p>hi</p>'); const c = files.collect(d)[0];
   assert.equal(c.edit, path.join('n', 'p 1.html')); files.edit(d, c.edit, 'hi', 'ho'); assert.equal(files.readDoc(d, c.edit), '<p>ho</p>');
-  const { readConfig } = await import('../lib/config.js'); fs.writeFileSync(d + '/.markdown-comments.json', '{"theme":{"accent":"red;} body{display:none","textSize":18},"html":{"include":["../x.css"]}}');
-  const k = readConfig(d); assert.equal(k.css.trim(), ':root{--size:18px;}'); assert.deepEqual(k.include, []); assert.equal(k.problems.length, 1);
+});
+test('Windows line endings survive comment, reply and resolve', () => {
+  const text = '# T\r\n\r\nOne two three.\r\n\r\n<div>x</div>\r\n\r\nEnd\r\n', at = text.indexOf('two');
+  for (const made of [core.commented(text, at, at + 3, 'why?'), core.blockCommented(text, 0, 'x', 1, 1, 'bigger')]) {
+    assert.ok(!/[^\r]\n/.test(made)); const [t] = core.parse(made); assert.ok(t.text);
+    const next = core.replied(made, t.id, 'ok', 'Copilot'); assert.equal(core.parse(next)[0].replies.length, 1); assert.equal(core.resolved(next, t.id).text, text);
+  }
+});
+test('a selection made on an older version is carried over, or refused', () => {
+  const old = 'one two', b = { start: 4, end: 7, text: 'c' }; assert.deepEqual(carry(old, 'zero one two', files.matches, b), { ...b, start: 9, end: 12 });
+  assert.throws(() => carry(old, 'one', files.matches, b), /changed/); assert.throws(() => carry(undefined, old, files.matches, b), /changed/);
+});
+test('a comment deleted by hand is kept, a resolved one is not kept twice', () => {
+  const text = core.commented('one two', 4, 7, 'why?'), r = core.resolved(text, core.parse(text)[0].id);
+  assert.equal(core.lostThreads(text, 'one two', []).length, 1); assert.equal(core.lostThreads(text, r.text, [r.entry]).length, 0);
+  const v = view(r.text, [r.entry], k => k); assert.equal(v.resolved[0].placed, true); assert.equal(v.threads.length, 0);
 });

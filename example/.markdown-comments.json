@@ -1,1 +1,0 @@
-{ "theme": { "accent": "#7a3db8", "dark": { "background": "#101418" } }, "html": { "include": ["lib/plan.css", "lib/plan.js"] } }

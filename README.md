@@ -1,28 +1,39 @@
-# Markdown Comments
+# Markdown Reader and Comments for VS Code
 
-Read markdown as a normal page in your browser, comment on it in the margin, and let your agent answer, edit and resolve. Everything stays on your computer.
+Read markdown as a normal page in a VS Code tab, comment on it in the margin, and let your agent answer, edit and resolve. Everything stays on your computer.
 
-![A launch plan in the reader, with two comment threads beside the text. In one, the agent has asked a question and is waiting for an answer.](docs/reader.png)
+![A launch plan open in the reader inside VS Code, with two comment threads beside the text. In one, Copilot has asked a question and is waiting for an answer.](docs/reader.png)
 
 **Resolved threads stay in the history.** Show them again at any time, on the text as it is now:
 
-![The same document with a resolved thread shown next to the sentence the agent rewrote.](docs/resolved.png)
+![The same document with a resolved thread shown next to the sentence Copilot rewrote.](docs/resolved.png)
 
 **HTML, slides and Mermaid diagrams** are drawn inside the document, and you can comment on them too:
 
-![A project roadmap, a slide deck and a flow diagram inside a document, each with a comment.](docs/html-blocks.png)
+![A project roadmap and a slide deck inside a document, each with a comment on it.](docs/html-blocks.png)
 
-## Before you start
+## Install
 
-Needs Node.js 18 or later. In the commands below, replace `/path/to/markdown-comments` with where this folder is, and `/path/to/docs` with the folder that holds your markdown.
+1. Build the `.vsix` file, with Node.js 22 or later: `npm install`, then `npm run package`.
+2. In VS Code, open the Extensions view, choose `...`, then "Install from VSIX", and pick the file.
 
-## Reader
+Needs VS Code 1.101 or later. If VS Code asks whether you trust the folder, say yes, because the reader stays off in folders you do not trust.
 
-    node /path/to/markdown-comments/dist/server.js read /path/to/docs
+## Read and comment
 
-To look around first, use the `example` folder here as the documents folder.
+Open the folder that holds your documents, open a markdown file, and click the book icon at the top right of the editor. The `</>` icon goes back to the source.
 
-Your browser opens. Select text and click Comment. "Show resolved" puts finished threads back on the document, and Reopen makes one active again.
+Select text and click Comment. "Show resolved" puts finished threads back on the document, and Reopen makes one active again. Comments are saved to the file straight away, along with any other unsaved edits in it, so your agent can see them.
+
+To open every markdown file in the reader, add this to your VS Code settings:
+
+    "workbench.editorAssociations": { "*.md": "mdReader.reader" }
+
+## Work with your agent
+
+**Copilot in VS Code:** click "Ask Copilot" at the top of the reader. The extension gives Copilot the tools to list, answer and resolve comments; VS Code may ask you to allow them the first time. The page updates as Copilot works.
+
+**Copilot CLI or Claude Desktop:** run "Markdown Reader: Connect an Agent outside VS Code" from the Command Palette. It copies the setup to paste, which needs Node.js. Then ask: "Handle my open comments."
 
 ## HTML, slides and diagrams
 
@@ -36,59 +47,25 @@ Each block runs in a sealed frame. Its scripts work, and it can load scripts, st
 
 ## Settings
 
-Optional. Put `.markdown-comments.json` in the documents folder. Changes apply straight away.
+Search for "Markdown Reader" in the VS Code settings. Colours follow your VS Code theme until you change them, and changes apply straight away.
 
-    {
-      "theme": {
-        "mode": "system",
-        "font": "Georgia, serif",
-        "textSize": 17,
-        "pageWidth": 760,
-        "accent": "#7a3db8",
-        "background": "#ffffff",
-        "text": "#1f2328",
-        "highlight": "#ffe9a8",
-        "dark": { "background": "#101418", "text": "#e4e6e9" },
-        "css": "style/reader.css"
-      },
-      "html": { "include": ["lib/plan.css", "lib/plan.js"] }
-    }
+- **Font, Text Size, Page Width, Accent Color, Highlight Color:** the look of the page.
+- **Stylesheet:** your own CSS file in the folder, for full control.
+- **HTML Include:** your library's CSS and JavaScript, loaded into every HTML block written in the text. Separate files load their own. For the `example` folder:
 
-`mode` is `system`, `light` or `dark`. `css` is your own stylesheet for the reader. `include` loads your library into every HTML block written in the text; separate files load their own.
-
-## Agents
-
-Copilot CLI:
-
-    copilot mcp add markdown-comments -- node /path/to/markdown-comments/dist/server.js mcp /path/to/docs
-
-Claude Desktop: Settings, Developer, Edit Config, then restart the app:
-
-    { "mcpServers": { "markdown-comments": {
-        "command": "node",
-        "args": ["/path/to/markdown-comments/dist/server.js", "mcp", "/path/to/docs"] } } }
-
-Then ask: "Handle my open comments."
-
-**Live mode** starts Copilot each time you save a comment. It edits files without asking you first, so keep the folder in git. Stop it with Ctrl+C.
-
-    node /path/to/markdown-comments/dist/server.js watch /path/to/docs -- copilot -p "Handle my open markdown comments" --allow-tool='markdown-comments'
-
-## Zed (optional)
-
-Needs Rust installed through rustup. On Zed's Extensions page, click `Install Dev Extension` and choose this folder. In a markdown file, press `Cmd+.` (`Ctrl+.` on Linux and Windows) and choose "Open in reader". You can also comment from that menu.
+      "markdownReader.htmlInclude": ["lib/plan.css", "lib/plan.js"]
 
 ## Where comments live
 
 - **Open threads** are in the markdown file, as HTML comments that do not show when the file is rendered.
 - **Resolved threads** move to a hidden file beside the document, such as `.plan.md.comments.json`. Commit it to share the history, or add `.*.comments.json` to `.gitignore`.
-- If an agent deletes a comment without using the tools, the history keeps it only while the reader is running.
+- If an agent deletes a comment without using the tools, the history keeps it only while the document is open in the reader.
 - `<details>` sections show their contents, always open.
 
 ## Development
 
-`npm install`, then `npm test`.
+`npm install`, then `npm test`. `test/vscode.mjs` drives the packaged extension in a real copy of VS Code and needs Playwright.
 
 ## Licence
 
-MIT, see `LICENSE`. The bundled packages in `dist` keep their own licences, listed in `THIRD_PARTY_LICENSES.txt`.
+MIT, see `LICENSE`. The packages bundled into the extension keep their own licences, listed in `THIRD_PARTY_LICENSES.txt`.
