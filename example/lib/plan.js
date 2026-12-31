@@ -1,0 +1,1 @@
+addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-bars]').forEach(p => JSON.parse(p.dataset.bars).forEach(([n, t, a, w, c]) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span>${n}</span><div class="bar" style="margin-left:${a}%;width:${w}%;background:${c}">${t}</div>`; p.append(r); })));

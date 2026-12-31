@@ -1,0 +1,4 @@
+<!doctype html>
+<html><head><title>Deck</title><style>body{margin:0;font-family:sans-serif}section{display:none;height:100vh;box-sizing:border-box;padding:50px;background:#12324f;color:#fff}section.on{display:block}button{position:fixed;right:14px;bottom:14px}</style></head>
+<body><section class="on"><h1>Why now</h1><p>Customers asked for this.</p></section><section><h1>Next steps</h1><p>Hire two engineers.</p></section>
+<button onclick="const s=[...document.querySelectorAll('section')],i=s.findIndex(x=>x.classList.contains('on'));s[i].classList.remove('on');s[(i+1)%2].classList.add('on')">Next</button></body></html>
