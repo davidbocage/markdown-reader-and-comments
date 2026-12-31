@@ -4,7 +4,7 @@ version = "0.2.0"
 schema_version = 1
 authors = ["davidbocage"]
 description = "Comment on markdown and let coding agents answer, edit and resolve."
-repository = "https://github.com/davidbocage/zed-markdown-comment-plugin"
+repository = "https://github.com/davidbocage/zed-md-reader-and-comments-extension"
 
 [language_servers.markdown-comments-lsp]
 name = "Markdown Comments"
