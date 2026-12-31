@@ -14,8 +14,10 @@ Read markdown as a normal page in a VS Code tab, comment on it in the margin, an
 
 ## Install
 
-1. Build the `.vsix` file, with Node.js 22 or later: `npm install`, then `npm run package`.
-2. In VS Code, open the Extensions view, choose `...`, then "Install from VSIX", and pick the file.
+1. Download the `.vsix` file from the [latest release](https://github.com/davidbocage/markdown-reader-and-comments/releases/latest).
+2. In VS Code, open the Extensions view, choose `...`, then "Install from VSIX", and pick the file. To update, install the newer file the same way.
+
+The extension is not on the VS Code Marketplace, so VS Code does not update it by itself. To build the file yourself, use Node.js 22 or later: `npm install`, then `npm run package`.
 
 Needs VS Code 1.101 or later. If VS Code asks whether you trust the folder, say yes, because the reader stays off in folders you do not trust.
 
