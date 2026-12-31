@@ -1,6 +1,6 @@
 /* Colours follow the VS Code theme. The mdReader settings override the ones people usually want to change. */
-:root { --bg:var(--vscode-editor-background); --text:var(--vscode-editor-foreground); --soft:var(--vscode-descriptionForeground); --line:var(--vscode-widget-border, var(--vscode-panel-border, #8884)); --panel:var(--vscode-textCodeBlock-background); --mark:#ffe9a8; --mark-on:#ffd35c; --done:#8883; --accent:var(--vscode-textLink-foreground); --button:var(--vscode-button-background); --on-button:var(--vscode-button-foreground); --card:var(--vscode-editorWidget-background, var(--bg)); --ask:#9a4b00; --font:system-ui, sans-serif; --size:16px; --width:720px; }
-:root:has(.vscode-dark, .vscode-high-contrast) { --mark:#574812; --mark-on:#80691a; --ask:#ffb36b; }
+:root { --bg:var(--vscode-editor-background); --text:var(--vscode-editor-foreground); --soft:var(--vscode-descriptionForeground); --line:var(--vscode-widget-border, var(--vscode-panel-border, #8884)); --panel:var(--vscode-textCodeBlock-background); --mark:var(--vscode-markdownReader-highlightBackground); --mark-on:var(--vscode-markdownReader-activeHighlightBackground); --mark-line:var(--vscode-markdownReader-highlightBorder); --done:#8883; --accent:var(--vscode-textLink-foreground); --button:var(--vscode-button-background); --on-button:var(--vscode-button-foreground); --card:var(--vscode-editorWidget-background, var(--bg)); --ask:#9a4b00; --font:system-ui, sans-serif; --size:16px; --width:720px; }
+:root:has(.vscode-dark, .vscode-high-contrast) { --ask:#ffb36b; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 system-ui, sans-serif; padding:0; }
 button, textarea, input { font:inherit; color:inherit; }
@@ -21,7 +21,8 @@ main { display:grid; grid-template-columns:minmax(0, var(--width)) 320px; gap:36
 #doc code { font:.88em ui-monospace, Menlo, Consolas, monospace; background:var(--panel); padding:.1em .3em; border-radius:4px; } #doc pre code { padding:0; background:none; }
 #doc table { border-collapse:collapse; display:block; overflow:auto; } #doc th, #doc td { border:1px solid var(--line); padding:5px 11px; text-align:left; }
 #doc blockquote { margin:1em 0; padding-left:16px; border-left:3px solid var(--line); color:var(--soft); } #doc hr { border:0; border-top:1px solid var(--line); }
-.hl { background:var(--mark); cursor:pointer; border-radius:2px; } .hl.done { background:var(--done); } .hl.on { background:var(--mark-on); } .hl.done.on { outline:1px solid var(--soft); } .hl.draft { background:var(--mark-on); }
+.hl { background:var(--mark); cursor:pointer; border-radius:2px; } .hl.done { background:var(--done); } .hl.on { background:var(--mark-on); } .hl.done.on { outline:1px solid var(--soft); }
+::highlight(draft) { background-color:var(--mark-on); }
 #side { position:relative; font-size:14px; line-height:1.45; }
 .card { position:absolute; left:0; right:0; background:var(--card); border:1px solid var(--line); border-radius:9px; padding:10px 12px; transition:top .15s; }
 .card.on { border-color:var(--accent); box-shadow:0 3px 12px rgb(0 0 0 / .14); z-index:2; } .card.done { background:var(--panel); }

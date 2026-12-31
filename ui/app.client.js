@@ -32,6 +32,7 @@ function draw() {
   for (const i of doc.querySelectorAll('img')) i.onload = place;
   for (const r of runs()) if (!show.checked && r.classList.contains('done')) r.classList.remove('hl', 'done');
   if (draft && draft.version !== data.version) draft.stale = true;
+  markDraft();
   const list = visible(), asks = data.threads.filter(t => !t.waiting).length, n = data.threads.length;
   $('ask').hidden = !n; $('summary').textContent = n ? `${n} open${asks ? `, ${asks} waiting for you` : ''}` : 'No open comments';
   $('toggle').hidden = !data.resolved.length; $('toggle').lastElementChild.textContent = `Show resolved (${data.resolved.length})`;
@@ -66,8 +67,8 @@ function frame(k, box) {
   return f;
 }
 function tell() {
-  const list = data ? visible() : [];
-  for (const [i, f] of frames) if (f.view && f.view.contentWindow) f.view.contentWindow.postMessage({ mdc: true, active, clear: !!draft, marks: [...list.filter(t => t.block === i && t.quote).map(t => ({ id: t.id, quote: t.quote, nth: t.nth, of: t.of, open: !t.done })), ...(draft && draft.block === i && draft.quote ? [{ id: 'draft', quote: draft.quote, nth: draft.nth, of: draft.of, open: true }] : [])] }, '*');
+  const list = data ? visible() : [], colour = getComputedStyle(document.documentElement).getPropertyValue('--mark-line').trim();
+  for (const [i, f] of frames) if (f.view && f.view.contentWindow) f.view.contentWindow.postMessage({ mdc: true, active, colour, clear: !!draft, marks: [...list.filter(t => t.block === i && t.quote).map(t => ({ id: t.id, quote: t.quote, nth: t.nth, of: t.of, open: !t.done })), ...(draft && draft.block === i && draft.quote ? [{ id: 'draft', quote: draft.quote, nth: draft.nth, of: draft.of, open: true }] : [])] }, '*');
 }
 addEventListener('message', e => {
   const f = [...frames.values()].find(f => f.view && f.view.contentWindow === e.source), m = e.data; if (!f || !m || !m.mdc) return;
@@ -141,8 +142,7 @@ function place() {
   let below = 0;
   const threads = visible(), items = cards.map(c => {
     const id = c.dataset.id, own = id === 'draft' ? draft : threads.find(t => t.id === id), f = own && own.block != null && frames.get(own.block);
-    const m = f ? [] : c.dataset.id === 'draft' ? runs().filter(r => +r.dataset.s >= draft.start && +r.dataset.s < draft.end) : marksFor(c.dataset.id);
-    if (c.dataset.id === 'draft' && !draft.stale) m.forEach(r => r.classList.add('draft'));
+    const m = f ? [] : c.dataset.id === 'draft' ? [] : marksFor(c.dataset.id);
     const y = f ? f.box.getBoundingClientRect().top - top0 + (f.places[id] || 0) : m[0] ? m[0].getBoundingClientRect().top - top0 : c.dataset.id === 'draft' ? draft.y : null; if (y != null) below = Math.max(below, y);
     return { c, y, h: c.offsetHeight + 10 };
   });
@@ -175,6 +175,15 @@ function offer(left, top, width, bottom) {
   add.hidden = false; add.style.left = Math.max(8, Math.min(left + width / 2 - 45, innerWidth - 110)) + scrollX + 'px';
   add.style.top = (top > 100 ? top - 40 : bottom + 8) + scrollY + 'px';
 }
+// Keeps the chosen words lit while the comment is written. A highlight can cover part of a run, where a class cannot.
+function markDraft() {
+  CSS.highlights.delete('draft'); if (!draft || draft.stale || draft.block !== undefined) return;
+  const ranges = runs().flatMap(r => {
+    const t = r.firstChild, s = +r.dataset.s, a = Math.max(0, draft.start - s), b = Math.min(t.length, draft.end - s); if (a >= b) return [];
+    const g = document.createRange(); g.setStart(t, a); g.setEnd(t, b); return [g];
+  });
+  CSS.highlights.set('draft', new Highlight(...ranges));
+}
 function compose(d) { draft = d; getSelection().removeAllRanges(); hidePick(); draw(); const t = side.querySelector('[data-key=draft]'); t.focus(); t.scrollIntoView({ block: 'nearest' }); }
 document.addEventListener('selectionchange', () => { clearTimeout(readSelection.t); readSelection.t = setTimeout(readSelection, 120); });
 add.onmousedown = e => e.preventDefault(); // keep the selection
@@ -183,12 +192,13 @@ doc.addEventListener('click', e => {
   const a = e.target.closest('a'), m = e.target.closest('.hl');
   if (a) { const h = a.getAttribute('href') || ''; if (/^[^:#]+\.(md|markdown)(#.*)?$/i.test(h)) { e.preventDefault(); act('open', { path: decodeURI(h.split('#')[0]) }); } else if (h.startsWith('#')) e.preventDefault(); return; }
   if (!getSelection().isCollapsed) return;
-  activate(m && !m.classList.contains('draft') ? m.dataset.c.split(' ').find(id => side.querySelector(`[data-id="${CSS.escape(id)}"]`)) : null);
+  activate(m ? m.dataset.c.split(' ').find(id => side.querySelector(`[data-id="${CSS.escape(id)}"]`)) : null);
 });
 const kept = host.getState() || {}; show.checked = !!kept.show;
 show.onchange = () => { host.setState({ show: show.checked }); draw(); };
 $('ask').onclick = () => act('ask');
 addEventListener('resize', place);
+new MutationObserver(tell).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // a new theme
 addEventListener('message', e => {
   if (e.source !== window && [...frames.values()].some(f => f.view && f.view.contentWindow === e.source)) return; // blocks cannot pose as the extension
   const m = e.data; if (!m) return;

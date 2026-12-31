@@ -2,7 +2,7 @@
   "name": "markdown-reader-and-comments",
   "displayName": "Markdown Reader and Comments",
   "description": "Read markdown as a page, comment at the side, and let your agent make the changes.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "publisher": "davidbocage",
   "license": "MIT",
   "private": true,
@@ -145,7 +145,7 @@
           "type": "string",
           "default": "",
           "scope": "resource",
-          "markdownDescription": "Colour behind commented text. Empty picks one that suits the theme."
+          "markdownDescription": "Colour behind commented text. Empty follows the VS Code theme (`markdownReader.highlightBackground`)."
         },
         "markdownReader.stylesheet": {
           "type": "string",
@@ -163,7 +163,39 @@
           }
         }
       }
-    }
+    },
+    "colors": [
+      {
+        "id": "markdownReader.highlightBackground",
+        "description": "Behind text that has a comment, in the markdown reader.",
+        "defaults": {
+          "light": "#ffe9a8",
+          "dark": "#574812",
+          "highContrast": "#574812",
+          "highContrastLight": "#ffe9a8"
+        }
+      },
+      {
+        "id": "markdownReader.activeHighlightBackground",
+        "description": "Behind the text of the selected comment, and text being commented on, in the markdown reader.",
+        "defaults": {
+          "light": "#ffd35c",
+          "dark": "#80691a",
+          "highContrast": "#80691a",
+          "highContrastLight": "#ffd35c"
+        }
+      },
+      {
+        "id": "markdownReader.highlightBorder",
+        "description": "Around commented text inside HTML blocks and diagrams in the markdown reader.",
+        "defaults": {
+          "light": "#f0a800",
+          "dark": "#f0a800",
+          "highContrast": "#f0a800",
+          "highContrastLight": "#f0a800"
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "node build.mjs",

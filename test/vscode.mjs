@@ -29,8 +29,10 @@ try {
   assert.match(await f.locator('#doc pre.meta').innerText(), /owner: Ana\nstatus: draft/); step('front matter is shown'); await shot('front');
 
   if (part !== 'blocks') {
-  await select(f, 'planned for March'); await f.locator('#add').click(); await f.locator('textarea').fill('Move this to April.'); await f.locator('button.main').click();
-  await until('comment on disk', () => read('notes.md').includes('planned for March<!-- comment on "planned for March": Move this to April. -->')); step('a comment is saved in the file');
+  await select(f, 'planned for March'); await f.locator('#add').click(); await f.locator('textarea').fill('Move this to April.');
+  assert.equal(await f.evaluate(() => [...CSS.highlights.get('draft')].map(String).join('')), 'planned for March'); await page.waitForTimeout(300); await shot('draft'); step('the chosen words stay lit while writing');
+  await f.locator('button.main').click();
+  await until('comment on disk', () => read('notes.md').includes('planned for March<!-- comment on "planned for March": Move this to April. -->')); step('a comment is saved in the file'); await until('highlight gone', () => f.evaluate(() => !CSS.highlights.has('draft')));
   await f.locator('.card', { hasText: 'Move this to April.' }).waitFor();
   assert.equal(await f.locator('#ask').isVisible(), true);
 
@@ -52,6 +54,7 @@ try {
   await f.locator('.card:not(.done) button', { hasText: 'Resolve' }).click(); await until('resolved', () => !/<!--/.test(read('notes.md'))); step('a thread can be resolved by hand');
   }
   if (part !== 'text') {
+  const lit = () => f.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mark').trim());
 
   await f.locator('#doc a', { hasText: 'the roadmap' }).click(); f = await reader('Project description'); step('a link to another document opens it in the reader');
   await until('three blocks', async () => await f.locator('.block iframe').count() === 3);
@@ -60,6 +63,9 @@ try {
   const label = inner(0).locator('text=Design review').first(); await label.scrollIntoViewIfNeeded(); await label.evaluate(e => { const t = document.createTreeWalker(e, 4).nextNode(); getSelection().setBaseAndExtent(t, 0, t, t.length); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
   await f.locator('#add').click(); await f.locator('textarea').fill('Add a week here.'); await page.waitForTimeout(400); /* the card slides into place */ await f.locator('button.main').click(); await until('block comment', () => /on "Design review"[^>]*: Add a week here/.test(read('roadmap.md'))); await f.locator('.card', { hasText: 'Add a week here.' }).waitFor(); step('a comment inside an HTML block');
   await page.waitForTimeout(1200); await shot('reader');
+  const was = await lit(), sf = path.join(user, 'User/settings.json'); assert.match(was, /^#(ffe9a8|574812)$/i);
+  put(sf, { ...JSON.parse(fs.readFileSync(sf)), 'workbench.colorCustomizations': { 'markdownReader.highlightBackground': '#cdeccd', 'markdownReader.highlightBorder': '#0a7d2c' } });
+  await until('theme colour', async () => await lit() === '#cdeccd'); step('highlights follow the theme'); await page.waitForTimeout(500); await shot('themed');
   await run('Chat: Focus on Chat View').catch(() => {}); await page.waitForTimeout(500);
   await run('MCP: List Servers'); await page.waitForTimeout(1500); await shot('mcp');
   assert.match(await page.locator('.quick-input-widget').innerText(), /Markdown comments/); step('VS Code offers the comment tools to Copilot'); await page.keyboard.press('Escape');

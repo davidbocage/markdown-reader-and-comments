@@ -49,7 +49,11 @@ Each block runs in a sealed frame. Its scripts work, and it can load scripts, st
 
 Search for "Markdown Reader" in the VS Code settings. Colours follow your VS Code theme until you change them, and changes apply straight away.
 
-- **Font, Text Size, Page Width, Accent Color, Highlight Color:** the look of the page.
+- **Font, Text Size, Page Width, Accent Color, Highlight Color:** the look of the page. Highlight Color wins over the theme.
+- **Highlights:** yellow unless your theme says otherwise. A theme can set `markdownReader.highlightBackground`, `markdownReader.activeHighlightBackground` and `markdownReader.highlightBorder` (used inside HTML blocks) in its `colors`. Without editing a theme, put them in your settings:
+
+      "workbench.colorCustomizations": { "markdownReader.highlightBackground": "#cdeccd" }
+
 - **Stylesheet:** your own CSS file in the folder, for full control.
 - **HTML Include:** your library's CSS and JavaScript, loaded into every HTML block written in the text. Separate files load their own. For the `example` folder:
 

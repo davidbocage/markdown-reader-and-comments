@@ -1,7 +1,7 @@
 // Runs inside each drawn block. It reports size and selections, and marks commented words without touching the block's own elements.
 import { normalise, shorten } from '../lib/quote.js';
 const say = m => parent.postMessage({ mdc: true, ...m }, '*');
-let marks = [], active = null, layer = null, queued = false, found = new Map();
+let marks = [], active = null, colour = '#f0a800', layer = null, queued = false, found = new Map();
 
 function words() {
   const nodes = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => /^(?:script|style|noscript|template|title)$/i.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
@@ -35,7 +35,7 @@ function draw() {
     found.set(m.id, rects); places[m.id] = rects[0].top;
     for (const r of rects) {
       const d = document.createElement('div');
-      d.setAttribute('style', `position:absolute;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;border-radius:2px;background:${m.open ? 'rgb(255 196 0 / .16)' : 'rgb(120 135 150 / .14)'};box-shadow:0 0 0 ${m.id === active ? 3 : 2}px ${m.open ? '#f0a800' : '#8a97a5'};`);
+      d.setAttribute('style', `position:absolute;left:${r.left + scrollX}px;top:${r.top + scrollY}px;width:${r.width}px;height:${r.height}px;border-radius:2px;background:${m.open ? `color-mix(in srgb, ${colour} 16%, transparent)` : 'rgb(120 135 150 / .14)'};box-shadow:0 0 0 ${m.id === active ? 3 : 2}px ${m.open ? colour : '#8a97a5'};`);
       boxes.push(d);
     }
   }
@@ -45,7 +45,7 @@ function draw() {
 }
 // A timer, because browsers pause animation frames in blocks that are scrolled out of view.
 const redraw = () => { if (!queued) { queued = true; setTimeout(draw, 20); } };
-addEventListener('message', e => { if (e.source !== parent || !e.data || !e.data.mdc) return; marks = e.data.marks; active = e.data.active; if (e.data.clear) getSelection().removeAllRanges(); redraw(); });
+addEventListener('message', e => { if (e.source !== parent || !e.data || !e.data.mdc) return; marks = e.data.marks; active = e.data.active; colour = e.data.colour || colour; if (e.data.clear) getSelection().removeAllRanges(); redraw(); });
 addEventListener('load', () => { redraw(); setTimeout(redraw, 400); setTimeout(redraw, 1500); say({ type: 'ready' }); });
 addEventListener('resize', redraw); addEventListener('scroll', redraw, true); addEventListener('transitionend', redraw, true); addEventListener('animationend', redraw, true);
 document.addEventListener('DOMContentLoaded', () => {
