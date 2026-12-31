@@ -76,3 +76,7 @@ Needs Rust installed through rustup. On Zed's Extensions page, click `Install De
 ## Development
 
 `npm install`, then `npm test`.
+
+## Licence
+
+MIT, see `LICENSE`. The bundled packages in `dist` keep their own licences, listed in `THIRD_PARTY_LICENSES.txt`.
