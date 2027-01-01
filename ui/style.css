@@ -28,6 +28,7 @@ main { display:grid; grid-template-columns:minmax(0, var(--width)) 320px; gap:36
 .card { position:absolute; left:0; right:0; background:var(--card); border:1px solid var(--line); border-radius:9px; padding:10px 12px; transition:top .15s; }
 .card.on { border-color:var(--accent); box-shadow:0 3px 12px rgb(0 0 0 / .14); z-index:2; } .card.done { background:var(--panel); }
 @media (prefers-reduced-motion: reduce) { .card { transition:none; } }
+.card .note { font-size:13px; font-style:italic; color:var(--soft); margin:0 0 8px; }
 .card blockquote { background:none; margin:0 0 6px; color:var(--soft); font-size:13px; border-left:2px solid var(--line); padding-left:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .msg { margin:0 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; } .msg b { display:block; font-size:13px; }
 .state { color:var(--soft); font-size:13px; } .state.ask { color:var(--ask); font-weight:600; }

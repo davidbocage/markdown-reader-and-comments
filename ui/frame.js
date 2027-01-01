@@ -27,10 +27,10 @@ function draw() {
     const host = document.createElement('div'); host.setAttribute('style', 'all:initial;position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647;pointer-events:none');
     layer = host.attachShadow({ mode: 'closed' }); layer.host = host; document.documentElement.append(host);
   }
-  const { nodes, norm } = words(), places = {}, boxes = []; found = new Map();
+  const { nodes, norm } = words(), places = {}, missing = [], boxes = []; found = new Map();
   for (const m of marks) {
     const hits = m.quote ? all(norm, m.quote) : [], hit = hits.length === m.of ? hits[m.nth - 1] : null; // better no mark than one on the wrong words
-     places[m.id] = null; if (!hit) continue;
+     places[m.id] = null; if (!hit) { if (m.quote) missing.push(m.id); continue; }
     const rects = [...range(nodes, hit).getClientRects()].filter(r => r.width > 1 && r.height > 1); if (!rects.length) continue; // on a hidden slide, for example
     found.set(m.id, rects); places[m.id] = rects[0].top;
     for (const r of rects) {
@@ -41,7 +41,7 @@ function draw() {
   }
   layer.replaceChildren(...boxes);
   const b = document.body, s = getComputedStyle(b), full = b.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom), over = document.documentElement.scrollHeight;
-  say({ type: 'layout', height: Math.ceil(over > innerHeight ? Math.max(full, over) : full), places });
+  say({ type: 'layout', height: Math.ceil(over > innerHeight ? Math.max(full, over) : full), places, missing });
 }
 // A timer, because browsers pause animation frames in blocks that are scrolled out of view.
 const redraw = () => { if (!queued) { queued = true; setTimeout(draw, 20); } };

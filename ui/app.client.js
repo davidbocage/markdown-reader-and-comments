@@ -45,6 +45,7 @@ function draw() {
   $('toggle').hidden = !data.resolved.length; $('toggle').lastElementChild.textContent = `Show resolved (${data.resolved.length})`;
   side.replaceChildren(...list.map(card), ...(draft ? [composer()] : []));
   if (!list.length && !draft) side.append(el('p', { className: 'empty', textContent: 'Select some text to comment on it.' }));
+  notes();
   if (focus) { const t = side.querySelector(`[data-key="${CSS.escape(focus)}"]`); if (t) { t.focus(); t.setSelectionRange(...sel); } }
   activate(active);
 }
@@ -84,7 +85,7 @@ addEventListener('message', e => {
     const h = Math.min(6000, m.height < 40 ? 480 : m.height), now = parseInt(f.view.style.height), t = Date.now();
     // A page sized to its window can grow forever as we fit it, so stop chasing that.
     f.grown = h > now && t - (f.last || 0) < 1000 ? f.grown + 1 : 0; if (h !== now && f.grown < 6 && Number.isFinite(h)) { f.view.style.height = h + 'px'; f.last = t; }
-    f.places = m.places || {}; place();
+    f.places = m.places || {}; f.missing = new Set(m.missing); notes(); place();
   }
   if (m.type === 'pick') {
     if (!m.quote) { if (picked && picked.block !== undefined) hidePick(); return; }
@@ -111,6 +112,7 @@ function box(key, label, value, onSend, onCancel, onInput) {
 function card(t) {
   const c = el('div', { className: 'card' + (t.done ? ' done' : ''), tabIndex: -1 }); c.dataset.id = t.id;
   if (t.quote || t.block != null) c.append(el('blockquote', { textContent: t.quote || data.blocks[t.block].title, title: t.quote || '' }));
+  if (!t.done) c.append(el('div', { className: 'note', hidden: true }));
   c.append(message(t), ...t.replies.map(message));
   if (t.done) {
     const when = new Date(t.resolvedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -141,6 +143,14 @@ function activate(id, scroll) {
   tell(); if (scroll && !m[0] && own && frames.has(own.block)) frames.get(own.block).box.scrollIntoView({ block: 'nearest' });
   if (scroll && m[0]) { const b = m[0].getBoundingClientRect(); if (b.top < 60 || b.bottom > innerHeight) m[0].scrollIntoView({ block: 'center' }); }
   place();
+}
+// Says when the words a comment was about are no longer there.
+function notes() {
+  for (const t of data.threads) {
+    const n = side.querySelector(`[data-id="${CSS.escape(t.id)}"] .note`), f = t.block != null && frames.get(t.block); if (!n) continue;
+    n.textContent = t.now === 'changed' ? 'This text has changed since the comment.' : t.now === 'gone' ? 'The text this was about is gone.' : f && f.missing && f.missing.has(t.id) ? 'These words are not showing in the block now.' : '';
+    n.hidden = !n.textContent;
+  }
 }
 // Cards sit level with their text; the active one keeps its place and the others make room.
 function place() {

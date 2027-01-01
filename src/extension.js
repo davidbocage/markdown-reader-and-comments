@@ -153,6 +153,7 @@ export async function activate(context) {
       provideMcpServerDefinitions: () => (vscode.workspace.workspaceFolders || []).filter(f => f.uri.scheme === 'file').map((f, _, all) =>
         new vscode.McpStdioServerDefinition(all.length > 1 ? `Markdown comments (${f.name})` : 'Markdown comments', process.execPath, [tools, 'mcp', f.uri.fsPath], { ELECTRON_RUN_AS_NODE: '1' }, context.extension.packageJSON.version)),
     }),
+    vscode.workspace.onDidRenameFiles(e => { for (const f of e.files) if (/\.(md|markdown)$/i.test(f.newUri.fsPath)) try { files.moveArchive(f.oldUri.fsPath, f.newUri.fsPath); } catch (err) { console.error(err); } }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => changed.fire()),
   );
 }

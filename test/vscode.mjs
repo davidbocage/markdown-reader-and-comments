@@ -60,6 +60,9 @@ try {
   const hist = path.join(docs, '.notes.md.comments.json'), before = read('notes.md'), ask2 = async what => { await select(f, 'Notes'); await f.locator('#add').click(); await f.locator('textarea').fill(what); await page.waitForTimeout(400); await f.locator('button.main').click(); await until(what, () => read('notes.md').includes(what)); await page.waitForTimeout(300); await f.locator('#clear').click(); await page.locator('.monaco-dialog-box').waitFor(); };
   await ask2('Keep me'); await page.waitForTimeout(300); await shot('clear'); await page.locator('.monaco-dialog-box').getByText('Move to History', { exact: true }).click(); await until('moved', () => read('notes.md') === before && fs.readFileSync(hist, 'utf8').includes('Keep me')); step('clearing moves comments to the history');
   await ask2('Drop me'); await page.locator('.monaco-dialog-box').getByText('Delete All', { exact: true }).click(); await until('deleted', () => read('notes.md') === before && !fs.existsSync(hist)); await page.waitForTimeout(2500); assert.ok(!fs.existsSync(hist)); assert.equal(await f.locator('#clear').isVisible(), false); step('or deletes everything');
+  await ask2('Goes along'); await page.locator('.monaco-dialog-box').getByText('Move to History', { exact: true }).click(); await until('history back', () => fs.existsSync(hist));
+  await page.locator('.explorer-folders-view .monaco-list-row', { hasText: /^notes\.md$/ }).click(); await page.keyboard.press('F2'); await page.waitForTimeout(300); await page.keyboard.press('Control+a'); await page.keyboard.type('minutes.md'); await page.keyboard.press('Enter');
+  await until('history renamed', () => fs.existsSync(path.join(docs, '.minutes.md.comments.json')) && !fs.existsSync(hist) && fs.existsSync(path.join(docs, 'minutes.md'))); step('the history follows a rename');
   }
   if (part !== 'text') {
   const lit = () => f.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mark').trim());
@@ -70,6 +73,10 @@ try {
   await inner(0).locator('text=Design review').first().waitFor({ timeout: 15000 }); step('an HTML block runs with the library'); await inner(1).locator('h1, h2').first().waitFor({ timeout: 15000 }); step('an HTML page is embedded'); await inner(2).locator('svg').first().waitFor({ timeout: 20000 }); step('a diagram is drawn');
   const label = inner(0).locator('text=Design review').first(); await label.scrollIntoViewIfNeeded(); await label.evaluate(e => { const t = document.createTreeWalker(e, 4).nextNode(); getSelection().setBaseAndExtent(t, 0, t, t.length); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
   await f.locator('#add').click(); await f.locator('textarea').fill('Add a week here.'); await page.waitForTimeout(400); /* the card slides into place */ await f.locator('button.main').click(); await until('block comment', () => /on "Design review"[^>]*: Add a week here/.test(read('roadmap.md'))); await f.locator('.card', { hasText: 'Add a week here.' }).waitFor(); step('a comment inside an HTML block');
+  const plan = read('roadmap.md'), note = f.locator('.card .note'); assert.equal(await note.isVisible(), false);
+  fs.writeFileSync(path.join(docs, 'roadmap.md'), plan.replace(/Design review/, 'Kick-off')); await until('note on changed block', async () => /not showing in the block/.test(await note.innerText())); await page.waitForTimeout(500); await shot('changed');
+  fs.writeFileSync(path.join(docs, 'roadmap.md'), plan.replace(/<div class="plan">[\s\S]*?\n<\/div>\n/, '')); await until('note on deleted block', async () => /is gone/.test(await note.innerText())); step('a comment says when its words or block are gone');
+  fs.writeFileSync(path.join(docs, 'roadmap.md'), plan); await until('note cleared', async () => !await note.isVisible());
   await page.waitForTimeout(1200); await shot('reader');
   const was = await lit(), sf = path.join(user, 'User/settings.json'); assert.match(was, /^#(ffe9a8|574812)$/i);
   put(sf, { ...JSON.parse(fs.readFileSync(sf)), 'workbench.colorCustomizations': { 'markdownReader.highlightBackground': '#cdeccd', 'markdownReader.highlightBorder': '#0a7d2c' } });

@@ -92,3 +92,18 @@ test('clearing takes every marker out and leaves the document as it was', () => 
   text = core.blockCommented(text, 0, 'x', 1, 1, 'bigger'); text = core.replied(text, core.parse(text)[1].id, 'done?', 'Copilot'); text = text.replace('c beta -->', 'c beta --><!-- resolved from Copilot: Yes. -->').replace('# T\n', '# T<!-- reply: stray -->\n');
   const r = core.cleared(text); assert.equal(r.text, clean); assert.equal(r.entries.length, 4); assert.equal(r.entries[0].resolvedBy, 'Copilot');
 });
+test('comments stay coherent when the text and blocks around them change', () => {
+  const base = '# T\n\nThe launch is in March. Big.\n\n<div><b>Bar one</b></div>\n\nMiddle.\n\n<section><b>Bar two</b></section>\n\nLast.\n', i = base.indexOf('in March');
+  let t = core.commented(base, i, i + 8, 'text'); t = core.blockCommented(t, 0, 'Bar one', 1, 1, 'B1'); t = core.blockCommented(t, 1, 'Bar two', 1, 1, 'B2');
+  const mark = '<!-- comment on "in March": text -->', one = '<div><b>Bar one</b></div>\n', b1 = '<!-- comment on "Bar one": B1 -->\n';
+  const after = (from, to) => { assert.ok(t.includes(from)); const next = t.replace(from, to), v = view(next, core.lostThreads(t, next, []), k => k); return Object.fromEntries([...v.threads.map(c => [c.text, c.now || (c.block ?? 'ok')]), ...v.resolved.map(c => [c.text, 'history'])]); };
+  assert.deepEqual(after('# T', '# U'), { text: 'ok', B1: 0, B2: 1 });
+  assert.deepEqual(after('launch is in March', 'launch is in late spring'), { text: 'changed', B1: 0, B2: 1 });
+  assert.deepEqual(after(`The launch is in March${mark}. Big.`, mark), { text: 'gone', B1: 0, B2: 1 });
+  assert.deepEqual(after(`The launch is in March${mark}. Big.\n\n`, ''), { text: 'history', B1: 0, B2: 1 });
+  assert.deepEqual(after(one, ''), { text: 'ok', B1: 'gone', B2: 0 });
+  assert.deepEqual(after(one + b1, ''), { text: 'ok', B1: 'history', B2: 0 });
+  assert.deepEqual(after(one + b1, one + '\n' + b1), { text: 'ok', B1: 0, B2: 1 });
+  assert.deepEqual(after(t, 'All new.\n'), { text: 'history', B1: 'history', B2: 'history' });
+  assert.match(askFor(t.replace('in March<', 'soon<'), 'a.md'), /on "in March" \(those words have changed or gone since\): text/);
+});

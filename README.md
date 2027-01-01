@@ -14,7 +14,7 @@ Read markdown as a normal page in a VS Code tab, comment on it in the margin, an
 
 ## Install
 
-1. [Download the `.vsix` file](https://github.com/davidbocage/markdown-reader-and-comments/raw/main/install/markdown-reader-and-comments.vsix). This is version 1.2.0.
+1. [Download the `.vsix` file](https://github.com/davidbocage/markdown-reader-and-comments/raw/main/install/markdown-reader-and-comments.vsix). This is version 1.3.0.
 2. In VS Code, open the Extensions view, choose `...`, then "Install from VSIX", and pick the file. To update, install the newer file the same way.
 
 The extension is not on the VS Code Marketplace, so VS Code does not update it by itself. To build the file yourself, use Node.js 22 or later: `npm install`, then `npm run package`.
@@ -69,6 +69,8 @@ Search for "Markdown Reader" in the VS Code settings. Colours follow your VS Cod
 - **Resolved threads** move to a hidden file beside the document, such as `.plan.md.comments.json`. Commit it to share the history, or add `.*.comments.json` to `.gitignore`.
 - **Agents without the tools** can edit the file directly. Adding `<!-- resolved from Copilot: what changed -->` straight after a thread moves it to the history the next time the document is open in the reader.
 - If an agent deletes a comment instead, the history keeps it only while the document is open in the reader.
+- **When the text changes:** a comment stays where its words were, and says if they have changed or gone. If its paragraph or block is deleted along with the comment, the comment goes to the history.
+- **Renaming:** renaming or moving a document inside VS Code takes its history along. Outside VS Code, move the hidden file too.
 - `<details>` sections show their contents, always open.
 
 ## Development
