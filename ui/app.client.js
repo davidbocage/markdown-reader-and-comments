@@ -41,6 +41,7 @@ function draw() {
   markDraft();
   const list = visible(), asks = data.threads.filter(t => !t.waiting).length, n = data.threads.length;
   $('ask').hidden = !n; $('summary').textContent = n ? `${n} open${asks ? `, ${asks} waiting for you` : ''}` : 'No open comments';
+  $('clear').hidden = !n && !data.resolved.length;
   $('toggle').hidden = !data.resolved.length; $('toggle').lastElementChild.textContent = `Show resolved (${data.resolved.length})`;
   side.replaceChildren(...list.map(card), ...(draft ? [composer()] : []));
   if (!list.length && !draft) side.append(el('p', { className: 'empty', textContent: 'Select some text to comment on it.' }));
@@ -204,6 +205,7 @@ doc.addEventListener('click', e => {
 show.checked = !!kept.show;
 show.onchange = () => { remember(); draw(); };
 $('meta').onclick = () => { metaOpen = !metaOpen; remember(); showMeta(); place(); };
+$('clear').onclick = () => act('clear');
 $('ask').onclick = () => act('ask');
 addEventListener('resize', place);
 new MutationObserver(tell).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] }); // a new theme

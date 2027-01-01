@@ -14,7 +14,7 @@ Read markdown as a normal page in a VS Code tab, comment on it in the margin, an
 
 ## Install
 
-1. [Download the `.vsix` file](https://github.com/davidbocage/markdown-reader-and-comments/raw/main/install/markdown-reader-and-comments.vsix). This is version 1.1.0.
+1. [Download the `.vsix` file](https://github.com/davidbocage/markdown-reader-and-comments/raw/main/install/markdown-reader-and-comments.vsix). This is version 1.2.0.
 2. In VS Code, open the Extensions view, choose `...`, then "Install from VSIX", and pick the file. To update, install the newer file the same way.
 
 The extension is not on the VS Code Marketplace, so VS Code does not update it by itself. To build the file yourself, use Node.js 22 or later: `npm install`, then `npm run package`.
@@ -30,6 +30,8 @@ Select text and click Comment. "Show resolved" puts finished threads back on the
 To open every markdown file in the reader, add this to your VS Code settings:
 
     "workbench.editorAssociations": { "*.md": "mdReader.reader" }
+
+"Clear comments" takes every comment out of the file when you are done. You choose whether to keep them in the history or delete that too.
 
 ## Work with your agent
 

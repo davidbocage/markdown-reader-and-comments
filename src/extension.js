@@ -64,6 +64,15 @@ class Reader {
       resolve: b => { const r = core.resolved(document.getText(), b.id); files.archive(full, [r.entry]); return write(document, r.text); },
       reopen: b => { const text = document.getText(); return write(document, core.reopen(text, files.unarchive(full, b.id, b.resolvedAt), core.parse(text))); },
       ask: async () => { if (document.isDirty) await document.save(); return ask(askFor(document.getText(), path.relative(root, full).split(path.sep).join('/'))); },
+      clear: async () => {
+        const open = core.cleared(document.getText()).entries.length, old = files.readArchive(full).length, many = (n, w) => `${n} ${w} comment${n === 1 ? '' : 's'}`;
+        const pick = await vscode.window.showWarningMessage(`Clear the comments in ${path.basename(full)}?`, { modal: true, detail: `${[open && many(open, 'open'), old && many(old, 'resolved')].filter(Boolean).join(' and ')}. ${open ? 'Move to History takes them out of the text, and "Show resolved" still shows them. ' : ''}Delete All also deletes the history, which cannot be undone.` }, ...(open ? ['Move to History'] : []), 'Delete All');
+        if (!pick) return;
+        const r = core.cleared(document.getText()); // it may have changed while the question was open
+        if (pick === 'Move to History') files.archive(full, r.entries);
+        saved = r.text; await write(document, r.text);
+        if (pick === 'Delete All') files.clearArchive(full);
+      },
       open: b => { const to = files.inside(root, path.resolve(path.dirname(full), b.path)); return vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(to), VIEW); },
     };
     let timer; const push = () => { clearTimeout(timer); timer = setTimeout(() => webview.postMessage({ push: doc() }), 80); };
@@ -105,7 +114,7 @@ class Reader {
     webview.html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${webview.cspSource}; style-src ${webview.cspSource}; font-src ${webview.cspSource} https: data:; img-src ${webview.cspSource} https: data:; frame-src ${this.origin}">
 <link rel="stylesheet" href="${file('reader.css')}"></head><body>
-<header><button id="meta" hidden></button><span id="summary" role="status"></span><label id="toggle" hidden><input type="checkbox" id="show"> <span></span></label><button id="ask" hidden>Ask Copilot</button></header>
+<header><button id="meta" hidden></button><span id="summary" role="status"></span><label id="toggle" hidden><input type="checkbox" id="show"> <span></span></label><button id="clear" hidden>Clear comments</button><button id="ask" hidden>Ask Copilot</button></header>
 <main><article id="doc"></article><aside id="side" aria-label="Comments"></aside></main>
 <button id="add" hidden>Comment</button><div id="toast" role="alert" hidden></div>
 <script src="${file('reader.js')}"></script></body></html>`;

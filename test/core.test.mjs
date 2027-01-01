@@ -86,3 +86,9 @@ test('an agent can resolve or answer by editing the text', () => {
   assert.deepEqual(r.entries.map(e => [e.resolvedBy, e.replies.at(-1).text]), [['Copilot', 'Removed the tag.'], ['Agent', 'Wrote one.']]); assert.equal(core.parse(r.text)[0].waiting, false);
   const v = view(r.text, r.entries, k => k); assert.equal(v.resolved[1].placed, true);
 });
+test('clearing takes every marker out and leaves the document as it was', () => {
+  const clean = '---\na: one\n---\n\n# T\n\nAlpha beta.\n\n<div>x</div>\n\n`<!-- comment: an example -->`\n'; let text = clean;
+  for (const w of ['one', 'Alpha', 'beta']) { const i = text.indexOf(w); text = core.commented(text, i, i + w.length, 'c ' + w); }
+  text = core.blockCommented(text, 0, 'x', 1, 1, 'bigger'); text = core.replied(text, core.parse(text)[1].id, 'done?', 'Copilot'); text = text.replace('c beta -->', 'c beta --><!-- resolved from Copilot: Yes. -->').replace('# T\n', '# T<!-- reply: stray -->\n');
+  const r = core.cleared(text); assert.equal(r.text, clean); assert.equal(r.entries.length, 4); assert.equal(r.entries[0].resolvedBy, 'Copilot');
+});
